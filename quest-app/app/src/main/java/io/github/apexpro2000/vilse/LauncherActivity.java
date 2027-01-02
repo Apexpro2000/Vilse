@@ -1,11 +1,14 @@
 package io.github.apexpro2000.vilse;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 import androidx.browser.customtabs.CustomTabsCallback;
 import java.io.IOException;
@@ -34,10 +37,50 @@ public class LauncherActivity extends com.meta.androidbrowserhelper.trusted.Laun
         super.onCreate(saved);
     }
 
-    // it has to say localhost: the headset's browser does not accept 127.0.0.1 here
+    // it has to say localhost: the headset's browser does not accept 127.0.0.1 here.
+    // mic tells the game what the answer to the microphone question was
     @Override
     protected Uri getLaunchingUrl() {
-        return Uri.parse("http://localhost:" + GameServer.PORT + "/?app=1");
+        Uri u = Uri.parse("http://localhost:" + GameServer.PORT + "/?app=1&mic=" + (micAllowed() ? 1 : 0));
+        android.util.Log.i("VILSE", "opening " + u);
+        return u;
+    }
+
+    // ----- the microphone, for voice chat -----
+    // Nobody else asks for it: the browser uses what this app is allowed to do. So ask before VR starts, where the
+    // question can be seen, and go on with either answer. Once it is allowed, the headset does not ask again
+
+    private boolean micAllowed() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        if (micAllowed()) return true;
+        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
+        // the question covers this screen. If nothing did that for a while, it is not coming: start without it
+        new Handler(Looper.getMainLooper()).postDelayed(() -> { if (!covered) go(); }, 5000);
+        return false;
+    }
+
+    private boolean covered, gone;
+
+    private void go() {
+        if (gone) return;
+        gone = true;
+        launchTwa();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        covered = true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        go();
     }
 
     /** who signed this app, straight from the system, so the proof in assetlinks.json always fits */
