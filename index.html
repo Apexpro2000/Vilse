@@ -9,7 +9,7 @@
 window.APP=/[?&]app\b/.test(location.search)?{s:null,n:0,err:'',quit:false,mic:/[?&]mic=([01])/.test(location.search)?+RegExp.$1:null}:null;
 if(window.APP){
   document.documentElement.classList.add('app');
-  APP.ask=()=>{if(APP.s||APP.busy||APP.quit||!navigator.xr)return;APP.busy=true;APP.n++;navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}).then(s=>{APP.busy=false;APP.s=s;APP.err='';s.addEventListener('end',()=>{APP.s=null;APP.quit=true;APP.show();});APP.show();if(APP.got)APP.got(s);},e=>{APP.busy=false;APP.err=e.name+': '+e.message;APP.show();});};
+  APP.ask=()=>{if(APP.s||APP.busy||APP.quit||!navigator.xr)return;APP.busy=true;APP.n++;navigator.xr.requestSession('immersive-vr',{optionalFeatures:APP.n<5?['local-floor','hand-tracking']:['local-floor']}).then(s=>{APP.busy=false;APP.s=s;APP.err='';s.addEventListener('end',()=>{APP.s=null;APP.quit=true;APP.show();});APP.show();if(APP.got)APP.got(s);},e=>{APP.busy=false;APP.err=e.name+': '+e.message;APP.show();});};
   // only seen when the headset did not let us in by itself, or after leaving VR
   APP.show=()=>{const b=document.getElementById('appgo');if(!b)return;b.hidden=!!APP.s||!APP.quit&&APP.n<4;document.getElementById('appsay').textContent=APP.s||b.hidden?'':APP.quit?'':APP.err;};
   APP.back=()=>APP.show();
@@ -1945,7 +1945,7 @@ const SOUND={ctx:null,on:1,music:1,buf:{},raw:{},sr:32000,steps:6,ear:[0,0,0],ea
 // ====================================================================
 //  12. The rules: your body, the clock, the lights, and remembering it all
 // ====================================================================
-const OPT={turn:0,speed:.5,buzz:true,vol:.8,mus:.8,arm:.5,tunnel:false,mic:false,talk:.8};          // turn: 0 = snap 45, 1 = snap 30, 2 = smooth
+const OPT={hands:false,turn:0,speed:.5,buzz:true,vol:.8,mus:.8,arm:.5,tunnel:false,mic:false,talk:.8};          // turn: 0 = snap 45, 1 = snap 30, 2 = smooth
 const TURNS=['SNAP 45°','SNAP 30°','SMOOTH'];
 const ME={rig:[0,0,0],turn:0,face:Math.PI,vel:[0,0,0],head:[0,0,0],lastHead:null,hist:[],ready:false,drop:CFG.bodyDrop,
   R:[1,0,0],U:[0,1,0],F:[0,0,1],                             // which way your eyes point: right, up, forward
@@ -2190,7 +2190,9 @@ function useHand(h,dt,flat){
   if(ME.mind){h.near=null;h.far=false;return;}if(ME.eaten||ME.carried)return;if(!h.p){if(h.held)letGo(h);h.near=null;h.far=false;return;}
   const shut=h.shut?h.grip>.3:h.grip>.55,pull=h.pull?h.trig>.25:h.trig>.5,top=h.topNow,pressShut=shut&&!h.shut,pressPull=pull&&!h.pull,pressTop=top&&!h.top;h.shut=shut;h.pull=pull;h.top=top;if(!pull){h.full=false;h.heal=0;}
   if(h.held&&h.held.t.gone)h.held=null;
-  if(h.held&&!shut){letGo(h);}
+  if(h.held&&!shut){
+    // bare hands have no top button: hold it still against something and open your hand, and it stays there
+    if(h.bare&&h.held.surf&&!h.held.t.s.gun&&!h.held.t.s.food&&h.held.age>.35&&len(h.v)<.9)stick(h);else letGo(h);}
   if(flat&&pressPull&&atDoor()){knock(h);return;}
   if(MON.on&&monsterHand(h,flat,pressShut,shut,pull,pressPull))return;
   if(voidHand(h,flat,pressPull))return;
@@ -2324,7 +2326,7 @@ const AV={ok:false,on:false,head:false,yaw:0,set:false,m:new Float32Array(26*12)
       const skin=BODY.parts.filter(q=>!q[1]&&q[0]!==2),cloth=BODY.lod.filter(q=>!q[1]&&q[0]===2),from=[...skin,...cloth],some=L=>L.filter(q=>q[3]);AV.mid=[...skin,...cloth,...BODY.parts.filter(q=>q[1])];AV.armsOnly=[some(from.map(q=>cut(q,3,13))),some(from.map(q=>cut(q,15,25)))];AV.tube=some(skin.map(q=>cut(q,4,4)));AV.heads=BODY.parts.filter(q=>q[1]);const n=new Uint16Array(end);n.set(idx);n.set(add_,idx.length);idx=n;}yield;
     gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,raw,gl.STATIC_DRAW);for(let k=0;k<5;k++)gl.enableVertexAttribArray(k);
     gl.vertexAttribPointer(0,4,gl.SHORT,true,24,0);gl.vertexAttribPointer(1,4,gl.BYTE,true,24,8);gl.vertexAttribPointer(2,2,gl.UNSIGNED_SHORT,true,24,12);gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,24,16);gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,24,20);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);BODY.v=BODY.i='';yield;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);BODY.v=BODY.i='';yield;yield* FIVE.load();
   },
   async pictures(){
     AV.tex=[];const an=gl.getExtension('EXT_texture_filter_anisotropic');for(const s of BODY.im){const im=new Image();im.src=s;await im.decode();const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,4);AV.tex.push(t);}
@@ -2352,6 +2354,8 @@ const AV={ok:false,on:false,head:false,yaw:0,set:false,m:new Float32Array(26*12)
       // share the turn of the wrist along the arm
       const t=qmul(qinv(q2),hr),tw=angDiff(2*Math.atan2(t[0],t[3]),0);
       AV.bone(o+1,qmul(q1,qaxis([1,0,0],tw*.15)),S,sh,k);AV.bone(o+2,qmul(q2,qaxis([1,0,0],tw*.6)),E,el,k);AV.bone(o+3,hr,hp,c0);
+      // five fingers: the hand of the model folds up into the wrist, and the other one goes there
+      if(h.five){for(let k=o+3;k<o+12;k++)for(let r=0;r<3;r++){const j=k*12+r*4;AV.m[j]=AV.m[j+1]=AV.m[j+2]=0;AV.m[j+3]=W[r];}h.tip=FIVE.pose(AV.m,i,h.five,hr,hp,o);return;}if(AV.m.has)AV.m.has[i]=false;
       const P=c=>add(hp,qrot(hr,mul(sub(c,c0),BS))),c=h.curl,chain=(k0,pts,ang)=>{let q=hr,p=P(pts[0]);ang.forEach((g,j)=>{q=qmul(q,g);AV.bone(k0+j,q,p,pts[j]);if(pts[j+1])p=add(p,qrot(q,mul(sub(pts[j+1],pts[j]),BS)));});return p;},z=g=>qaxis([0,0,1],-s*g),ix=mix(c,Math.min(c,.02),h.poke||0);
       chain(o+4,[[s*11.39,.7,-.47],[s*11.86,.55,-.47],[s*12.34,.39,-.47]],[z(c*1.15-.05),z(c*1.35),z(c*.9)]);
       h.tip=chain(o+7,[[s*11.28,.74,.25],[s*11.75,.58,.25],[s*12.23,.42,.25],[s*12.7,.27,.25]],[z(ix*1.15-.05),z(ix*1.35),z(ix*.9)]);
@@ -2362,7 +2366,7 @@ const AV={ok:false,on:false,head:false,yaw:0,set:false,m:new Float32Array(26*12)
     if(!AV.ok||!AV.on)return;const mon=MON.on&&MON.W&&MON.W.draw.length,go=(G,parts,mir,mat=AV.own,dark=MIND.npc?4:POWER.void,g=mat===AV.own&&MIND.npc?MIND.npc.g:CLEAN,vao=AV.vao)=>{const {p,u}=G;gl.useProgram(p);gl.uniform1f(u.uV,+dark);gl.uniform4fv(u.uG,g);gl.uniformMatrix4fv(u.uVP,false,vp);fogUniforms(u,eye);gl.uniform3fv(u.uSkyD,SKY.skyD);gl.uniform3fv(u.uGndD,SKY.gndD);gl.uniform3fv(u.uSkyN,SKY.skyN);gl.uniform3fv(u.uGndN,SKY.gndN);gl.uniform4f(u.uGrid,LG.x,LG.z,1/(LG.n*LG.cell),LG.power);
       gl.uniform4fv(u['uB[0]'],mat);gl.uniform1f(u.uS,BODY.r);if(mir){gl.uniform4f(u.uM,mir.x,mir.y,mir.z,1);gl.uniform2f(u.uHalf,mir.w,mir.h);}else gl.uniform4f(u.uM,0,0,0,0);gl.uniform1i(u.uTex,0);gl.uniform1i(u.uLA,1);gl.uniform1i(u.uLB,2);gl.uniform1i(u.uFur,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,AV.tex[0]);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,LG.ta);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,LG.tb);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(vao);
-      for(const q of parts){gl.bindTexture(gl.TEXTURE_2D,AV.tex[q[0]]);gl.drawElements(gl.TRIANGLES,q[3],gl.UNSIGNED_SHORT,q[2]*2);GFX.draws++;GFX.tris+=q[3]/3;}};
+      for(const q of parts){gl.bindTexture(gl.TEXTURE_2D,AV.tex[q[0]]);gl.drawElements(gl.TRIANGLES,q[3],gl.UNSIGNED_SHORT,q[2]*2);GFX.draws++;GFX.tris+=q[3]/3;}if(mat.has&&(mat.has[0]||mat.has[1]))FIVE.draw(u,mat,parts===AV.lite?1:0);};
     gl.disable(gl.CULL_FACE);if(!ME.eaten&&!ME.scoped&&!SCOPE.pass&&(!ME.shade||inDark())){if(mon)for(const d of ownPieces(AV.head))go(AV.p,d.parts,null,d.m,2,d.g,d.vao);else go(AV.p,AV.head?BODY.parts:BODY.parts.filter(q=>!q[1]),null);}
     if(NET.on)for(const q of NET.ppl.values())if(q.show)go(AV.p,q.d<1.6?BODY.parts:AV.lite,null,q.m,q.npc?4:!!q.void,q.npc||CLEAN);
     for(const k of AV.more)go(AV.p,k.parts,null,k.m,k.v,k.g,k.vao);      // the entity, and whoever it caught
@@ -2377,7 +2381,8 @@ const NECK=[0,1.48,0],TO_NECK=[0,-.19,-.145],HQL=qbasis([0,-1,0],[-1,0,0],[0,0,-
 const flatHand=(i,yaw)=>{const f=[Math.sin(yaw),0,Math.cos(yaw)],x=[0,i?1:-1,0],y=mul(f,-1);return qbasis(x,y,cross(x,y));};
 // ----- once a frame: work out how the body stands -----
 function drawHands(dt,flat){
-  for(const h of HANDS){const goal=MENU.open&&!h.side&&!flat?.55:h.held?(h.held.small?.62:.30):casting()&&h.low&&!flat?0:Math.max(h.shut?1:h.grip,h.touch?0:.10),e=1-Math.exp(-dt*18);h.curl+=(goal-h.curl)*e;const pk=h.held?h.held.t.s.gun?.48-.22*h.trig:0:h.trig<.2&&h.shut?1:0;h.poke=(h.poke||0)+(pk-(h.poke||0))*e;}
+  for(const h of HANDS){const goal=MENU.open&&!h.side&&!flat?.55:h.held?(h.held.small?.62:.30):casting()&&h.low&&!flat?0:Math.max(h.shut?1:h.grip,h.touch?0:.10),e=1-Math.exp(-dt*18);h.curl+=(goal-h.curl)*e;const pk=h.held?h.held.t.s.gun?.48-.22*h.trig:0:h.trig<.2&&h.shut?1:0;h.poke=(h.poke||0)+(pk-(h.poke||0))*e;
+    if(h.bare&&h.flex){const F=h.flex;h.curl=clamp((F[1]+F[2]+F[3])/9.6,0,1);h.poke=F[0]<1&&h.curl>.5?1:0;}else h.five=OPT.hands&&RUN.xr?FIVE.make(h.curl,h.poke):null;}
   const title=flat&&!RUN.flat;AV.on=true;AV.mirror=null;
   for(const pl of PLOTS.values())if(pl.mirror&&Math.hypot(pl.mirror.x-ME.head[0],pl.mirror.z-ME.head[2])<9)AV.mirror=pl.mirror;
   if(ME.eaten)AV.head=false;      // you watch from outside
@@ -2390,7 +2395,7 @@ function drawHands(dt,flat){
     // the chest looks where you look, and a little towards your hands
     let t=0;for(const h of HANDS)if(h.p){const d=sub(h.p,ME.head);if(Math.hypot(d[0],d[2])>.2)t+=clamp(angDiff(Math.atan2(d[0],d[2]),want),-1.2,1.2)*.16;}want+=t;
     if(!AV.set){AV.yaw=want;AV.set=true;}AV.yaw+=clamp(angDiff(want,AV.yaw),-.9,.9)*(1-Math.exp(-dt*9));const off=angDiff(want,AV.yaw);if(Math.abs(off)>.9)AV.yaw+=off-Math.sign(off)*.9;
-    const b=[Math.sin(AV.yaw),0,Math.cos(AV.yaw)],r=[-b[2],0,b[0]],hands=HANDS.map((h,i)=>h.p?h:{p:add(ME.head,add(mul(r,i?.24:-.24),add([0,-.62,0],mul(b,-.02)))),q:qbasis(r,[0,1,0],cross(r,[0,1,0])),curl:.2});
+    const b=[Math.sin(AV.yaw),0,Math.cos(AV.yaw)],r=[-b[2],0,b[0]],hands=HANDS.map((h,i)=>h.p?h:{p:add(ME.head,add(mul(r,i?.24:-.24),add([0,-.62,0],mul(b,-.02)))),q:qbasis(r,[0,1,0],cross(r,[0,1,0])),curl:.2,five:OPT.hands?FIVE.make(.2):null});
     if(MON.on&&MON.W)wearMine({eye:ME.head,hq,yaw:AV.yaw,hands},dt);else{AV.pose(ME.head,hq,AV.yaw,hands);AV.shade(HANDS);}
   }
   const RQ=new Float32Array(9);for(const c of CRUMBS){q2m(QI,RQ);stampAt(TYPE.cube,RQ,c.p,c.s,c.s,c.s,c.c,1,0,0,1,0);}
@@ -2467,7 +2472,7 @@ function aimed(o,d,back,range,skip){
   const l=rayLiving(b,d,back+(w?w.t:range));if(l)l.t-=back;return{o,d,w,l,e:mad(o,d,l?l.t:w?w.t:range)};
 }
 function fire(h,t,flat){const GUN=t.s.gun;
-  if(t.rl>0||t.gap>0)return;if(ammo(t)<1){SOUND.play('dry',{p:t.p,vol:.5});h.pulse(.25,20);if(!t.told){t.told=1;note(flat?`Empty. ${btn('Press Reload','Q to reload')}`:`Empty. ${h.side?'A':'X'} to reload`,'pin',COL.warn,2.4);}return;}
+  if(t.rl>0||t.gap>0)return;if(ammo(t)<1){SOUND.play('dry',{p:t.p,vol:.5});h.pulse(.25,20);if(!t.told){t.told=1;note(flat?`Empty. ${btn('Press Reload','Q to reload')}`:h.bare?'Empty. Thumb up to reload':`Empty. ${h.side?'A':'X'} to reload`,'pin',COL.warn,2.4);}return;}
   if(!POWER.ammo)t.left=(ammo(t)-1)/GUN.mag;t.gap=GUN.gap;t.slide=1;h.kick=1;const o=t.at(GUN.muzzle);let d=gunFwd(t);
   // on a screen the shot goes where the dot is, with a scope where the cross points, however close that is
   const skip=new Set([t]);let S=null;if(flat){S=aimed(ME.head,ME.F,0,GUN.range,skip);d=norm(sub(mad(ME.head,ME.F,Math.max(S.l?S.l.t:S.w?S.w.t:GUN.range,1)),o));}
@@ -2675,7 +2680,7 @@ const NET={
   person(s,name,rank,uid){let q=NET.ppl.get(s);if(!q){q={slot:s,m:new Float32Array(26*12),eye:null,gap:.12,seen:performance.now(),mask:0,gun:[0,0]};NET.ppl.set(s,q);}q.name=String(name||'Shopper').replace(/[^A-Za-z0-9 ]/g,'').slice(0,20)||'Shopper';q.rank=rank||99;if(uid)q.uid=uid;return q;},
   pickHost(){let r=NET.rank,s=NET.slot;for(const q of NET.ppl.values())if(q.rank<r||q.rank===r&&q.slot<s){r=q.rank;s=q.slot;}NET.hostSlot=s;},
   // ===== "I am here", every two seconds. Carries the number of the last message, so gaps show =====
-  here(){if(!NET.on)return;NET.hereAt=performance.now();let mask=0;for(const r of NET.relays)if(r.up)mask|=1<<r.i;const o={e:'here',f:NET.slot,w:NET.wid,nm:NET.shown,r:NET.rank,u:NET.uid,c:NET.ppl.size+1,n:NET.seq,v:VOICE.on?1:0,m:mask,z:performance.now(),g:[...NET.ppl.values()].filter(q=>performance.now()-(q.laneAt||-1e9)<2600).map(q=>q.slot)};if(NET.host)o.tm=NET.clock();NET.emit(o);},
+  here(){if(!NET.on)return;NET.hereAt=performance.now();let mask=0;for(const r of NET.relays)if(r.up)mask|=1<<r.i;const o={e:'here',f:NET.slot,w:NET.wid,nm:NET.shown,r:NET.rank,u:NET.uid,c:NET.ppl.size+1,n:NET.seq,v:VOICE.on?1:0,m:mask,z:performance.now(),g:[...NET.ppl.values()].filter(q=>performance.now()-(q.laneAt||-1e9)<2600).map(q=>q.slot)};if(NET.host)o.tm=NET.clock();badgePut(o);NET.emit(o);},
   // ===== everything that comes in =====
   take(m,relay){
     if(!m||typeof m.f!=='number')return;if(m.f===NET.slot){if(m.e==='here'&&relay&&m.z)relay.lag=relay.lag?mix(relay.lag,performance.now()-m.z,.3):performance.now()-m.z;return;}
@@ -2705,7 +2710,7 @@ const NET={
     if(m.w!==NET.wid){if(!K&&!NET.merging&&(m.c>NET.ppl.size+1||m.c===NET.ppl.size+1&&m.w<NET.wid)){NET.merging=true;NET.rejoin().then(()=>{NET.merging=false;});}return;}
     // the same player after a reload: drop the old copy that has gone quiet
     if(m.u)for(const o of[...NET.ppl.values()])if(o.uid===m.u&&o.slot!==m.f&&performance.now()-o.seen>4000)NET.gone(o.slot);
-    const fresh=!NET.ppl.has(m.f),q=NET.person(m.f,m.nm,m.r,m.u);q.seen=performance.now();q.mask=m.m;q.mic=!!m.v;q.viaRelay=!(m.g||[]).includes(NET.slot);if(fresh){note(`${q.name} came in`,'person',COL.health,3);SOUND.play('ping',{vol:.3});NET.here();if(NET.kind==='public'&&NET.host)NET.cry();}NET.pickHost();
+    const fresh=!NET.ppl.has(m.f),q=NET.person(m.f,m.nm,m.r,m.u);q.seen=performance.now();q.mask=m.m;q.mic=!!m.v;badgeHear(q,m);q.viaRelay=!(m.g||[]).includes(NET.slot);if(fresh){note(`${q.name} came in`,'person',COL.health,3);SOUND.play('ping',{vol:.3});NET.here();if(NET.kind==='public'&&NET.host)NET.cry();}NET.pickHost();
     let p=NET.peers.get(m.f);if(!p)NET.peers.set(m.f,p={next:m.n+1,hold:new Map(),asked:0});p.top=m.n;if(p.top>=p.next)NET.chase(m.f,p);if(m.tm&&m.f===NET.hostSlot)NET.setClock(m.tm);
   },
   // somebody knocks. The host hands over the store; if the host stays silent the next in line does
@@ -2853,27 +2858,27 @@ NET.lose=id=>{if(!NET.on||NET.mute)return;NET.out.set(id,{rm:1});};
 // ----- positions, packed small: who, flags, health, eyes, head, chest, hands, then whatever is moving -----
 const qPut=(d,o,q)=>{for(let k=0;k<4;k++)d.setInt16(o+k*2,clamp(Math.round(q[k]*32000),-32000,32000),true);},qGet=(d,o)=>qnorm([0,1,2,3].map(k=>d.getInt16(o+k*2,true)/32000));
 function posePack(){
-  const s=ME.shade&&ME.shade.pose||AV.sent;if(!s||!GAME.playing)return null;const mv=[];for(const h of HANDS)if(h.held)mv.push(h.held.t);for(const b of BODIES)if(mv.length<28)mv.push(b.root);const d=new DataView(new ArrayBuffer(56+1+mv.length*28+3+beastBytes()+2+folkBytes()+mindBytes()));beastWrite(d,60+mv.length*28);{const e=60+mv.length*28+beastBytes();if(MON.on){d.setUint8(e,MON.k+1);d.setUint8(e+1,Math.round(MON.sd*100));}folkWrite(d,e+2);mindWrite(d,e+2+folkBytes());}d.setUint8(57+mv.length*28,Math.min(255,Math.round(TIDE.r*4)));d.setUint16(58+mv.length*28,Math.min(65535,Math.round(TIDE.r*10)),true);
+  const s=ME.shade&&ME.shade.pose||AV.sent;if(!s||!GAME.playing)return null;const mv=[];for(const h of HANDS)if(h.held)mv.push(h.held.t);for(const b of BODIES)if(mv.length<28)mv.push(b.root);const fv=!MIND.npc&&!MON.on&&s.hands.every(h=>h.five),d=new DataView(new ArrayBuffer(56+1+mv.length*28+3+beastBytes()+2+folkBytes()+mindBytes()+(fv?50:0)));if(fv)s.hands.forEach((h,i)=>FIVE.put(d,d.byteLength-50+i*25,h.five));beastWrite(d,60+mv.length*28);{const e=60+mv.length*28+beastBytes();if(MON.on){d.setUint8(e,MON.k+1);d.setUint8(e+1,Math.round(MON.sd*100));}folkWrite(d,e+2);mindWrite(d,e+2+folkBytes());}d.setUint8(57+mv.length*28,Math.min(255,Math.round(TIDE.r*4)));d.setUint16(58+mv.length*28,Math.min(65535,Math.round(TIDE.r*10)),true);
   d.setUint16(0,NET.slot,true);d.setUint8(3,(ME.out||ME.shade||ME.eaten||inDark()||ME.mind&&ME.mind.live?1:0)|(POWER.ghost?8:0)|(POWER.void?16:0)|(ME.shade?32:0)|(ME.carried?128:0)|(HANDS[0].held&&HANDS[0].held.t.s.gun?2:0)|(HANDS[1].held&&HANDS[1].held.t.s.gun?4:0));d.setUint8(2,Math.ceil(ME.health));for(let k=0;k<3;k++)d.setFloat32(4+k*4,s.eye[k],true);qPut(d,16,s.hq);d.setInt16(24,Math.round(angDiff(s.yaw,0)*10000),true);
-  s.hands.forEach((h,i)=>{const o=26+i*15,p=h.p||add(s.eye,[0,-.6,0]);for(let k=0;k<3;k++)d.setInt16(o+k*2,clamp(Math.round((p[k]-s.eye[k])*8000),-32000,32000),true);qPut(d,o+6,h.q);d.setUint8(o+14,Math.round(clamp(h.curl||0,0,1)*15)|(h.poke>.5?16:0)|(h.touch?32:0));});
+  s.hands.forEach((h,i)=>{const o=26+i*15,p=h.p||add(s.eye,[0,-.6,0]);for(let k=0;k<3;k++)d.setInt16(o+k*2,clamp(Math.round((p[k]-s.eye[k])*8000),-32000,32000),true);qPut(d,o+6,h.q);d.setUint8(o+14,Math.round(clamp(h.curl||0,0,1)*15)|(h.poke>.5?16:0)|(h.touch?32:0)|(fv?64:0));});
   d.setUint8(56,mv.length);mv.forEach((t,i)=>{const o=57+i*28;d.setFloat64(o,t.id,true);for(let k=0;k<3;k++)d.setFloat32(o+8+k*4,t.p[k],true);qPut(d,o+20,t.q);});return d.buffer;
 }
 function poseRead(q,d){
-  const eye=[0,1,2].map(k=>d.getFloat32(4+k*4,true));if(!eye.every(isFinite))return;const f=d.getUint8(3);q.out=f&1;q.ghost=f&8;q.void=f&16;q.sh=f&32;q.carried=f&128;q.gun=[f&2,f&4];q.hp=d.getUint8(2);const w={eye,hq:qGet(d,16),yaw:d.getInt16(24,true)/10000,hands:[0,1].map(i=>{const o=26+i*15,c=d.getUint8(o+14);return{p:[0,1,2].map(k=>eye[k]+d.getInt16(o+k*2,true)/8000),q:qGet(d,o+6),curl:(c&15)/15,poke:c&16?1:0,touch:!!(c&32)};})};const now=performance.now();if(q.heard)q.gap=mix(q.gap,clamp((now-q.heard)/1000,.04,.45),.2);q.heard=now;
+  const eye=[0,1,2].map(k=>d.getFloat32(4+k*4,true));if(!eye.every(isFinite))return;const f=d.getUint8(3);q.out=f&1;q.ghost=f&8;q.void=f&16;q.sh=f&32;q.carried=f&128;q.gun=[f&2,f&4];q.hp=d.getUint8(2);const w={eye,hq:qGet(d,16),yaw:d.getInt16(24,true)/10000,hands:[0,1].map(i=>{const o=26+i*15,c=d.getUint8(o+14);return{p:[0,1,2].map(k=>eye[k]+d.getInt16(o+k*2,true)/8000),q:qGet(d,o+6),curl:(c&15)/15,poke:c&16?1:0,touch:!!(c&32),five:c&64&&d.byteLength>=110?FIVE.get(d,d.byteLength-50+i*25):null};})};const now=performance.now();if(q.heard)q.gap=mix(q.gap,clamp((now-q.heard)/1000,.04,.45),.2);q.heard=now;
   if(!q.eye||dist(q.eye,eye)>7){q.eye=eye.slice();q.hq=w.hq;q.yaw=w.yaw;q.hands=w.hands.map(h=>({...h,p:h.p.slice()}));}
   // glide from where they are drawn now to where they said they are, in the time between two messages
   q.from={eye:q.eye,hq:q.hq,yaw:q.yaw,hands:q.hands.map(h=>({...h}))};q.want=w;q.go=0;
   const n=d.getUint8(56);{const e=57+n*28,r=d.byteLength>=e+3?d.getUint16(e+1,true)/10:d.byteLength>e?d.getUint8(e)/4:0,o=q.tideR||0;q.tideL=mix(q.tideL||0,r>o+.05?1:r<o-.05?-1:0,.5);q.tideR=r;}beastRead(q,d,60+n*28);{const e=60+n*28,a=d.byteLength>=e+21?e+19+d.getUint8(e+18)*21:1e9,k=d.byteLength>=a+2?d.getUint8(a):0;q.mon=k&&BREED[k-1]?{k:k-1,sd:d.getUint8(a+1)/100}:null;folkRead(q,d,a+2);mindRead(q,d,d.byteLength>a+2?a+3+d.getUint8(a+2)*18:1e9);}for(let i=0;i<n&&57+(i+1)*28<=d.byteLength;i++){const o=57+i*28,t=THINGS.get(d.getFloat64(o,true));if(t&&t.net&&t.by===q.slot){const p=[0,1,2].map(k=>d.getFloat32(o+8+k*4,true));if(p.every(isFinite)){t.net.p=p;t.net.q=qGet(d,o+20);t.net.at=now;}}}
 }
 function stepPerson(q,dt){
-  const w=q.want,f=q.from;if(!w||!q.eye)return;q.go=Math.min(1,q.go+dt/(q.gap*1.15));const k=q.go;q.eye=mix3(f.eye,w.eye,k);q.hq=qslerp(f.hq,w.hq,k);q.yaw=f.yaw+angDiff(w.yaw,f.yaw)*k;q.hands=q.hands.map((h,i)=>{const a=f.hands[i],g=w.hands[i];return{p:mix3(a.p,g.p,k),q:qslerp(a.q,g.q,k),curl:mix(a.curl,g.curl,k),poke:mix(a.poke||0,q.gun[i]?.45:g.poke,k),touch:g.touch};});
+  const w=q.want,f=q.from;if(!w||!q.eye)return;q.go=Math.min(1,q.go+dt/(q.gap*1.15));const k=q.go;q.eye=mix3(f.eye,w.eye,k);q.hq=qslerp(f.hq,w.hq,k);q.yaw=f.yaw+angDiff(w.yaw,f.yaw)*k;q.hands=q.hands.map((h,i)=>{const a=f.hands[i],g=w.hands[i];return{p:mix3(a.p,g.p,k),q:qslerp(a.q,g.q,k),curl:mix(a.curl,g.curl,k),poke:mix(a.poke||0,q.gun[i]?.45:g.poke,k),touch:g.touch,five:g.five?a.five?FIVE.blend(a.five,g.five,k):g.five:null};});
   // in the hand of a monster: drawn where that hand is now
   const c=CARRY.get(q.slot),p=c&&carrySpot(c);if(p){const d=sub(p,q.eye);q.eye=p;for(const h of q.hands)h.p=add(h.p,d);}
 }
 // ----- drawing the others -----
 function drawPeople(dt){
   if(!NET.on)return;for(const q of NET.ppl.values()){q.show=false;if(!q.eye||q.out||q.ghost||isShade(q.slot)||sceneOf(q.slot)||taken(q)||ME.mind&&ME.mind.live&&ME.mind.by===q.slot)continue;const d=dist(q.eye,ME.head);if(d>82||!inView(q.eye[0],q.eye[2],1,q.eye[1]+.5))continue;q.d=d;if(q.mon){drawMonster(q,dt);q.neck=q.W.neck;continue;}q.show=true;const m=AV.m;AV.m=q.m;AV.pose(q.eye,q.hq,q.yaw,q.hands);q.neck=AV.neck;AV.shade(q.hands);AV.m=m;
-    const hit=VOID.mark===q.slot;if(d<45&&(!q.void&&!q.npc||hit)){const c=add(q.eye,[0,.29,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),s=.058*clamp(d/2.6,.75,5),nm=nameOf(q),w=pg.width(nm,s);pg.rect(-w/2-s*.5,-s*.45,w+s,s*1.5,hit?(POWER.mind?[.74,.52,1,.95]:[1,1,1,.95]):[...PANEL,.72],1);pg.text(nm,0,0,s,hit?[.02,.02,.03]:INK,{align:.5,glow:1});if(talking(q))for(let k=0;k<3;k++){const t=performance.now()/1000,a=s*(.25+.75*Math.abs(Math.sin(t*(7+k*2.3)+k)));pg.rect(w/2+s*(.75+k*.34),s*.25-a/2,s*.20,a,COL.health,1);}}}
+    const hit=VOID.mark===q.slot;if(d<45&&(!q.void&&!q.npc||hit)){const c=add(q.eye,[0,.29,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),s=.058*clamp(d/2.6,.75,5),nm=nameOf(q),w=pg.width(nm,s);pg.rect(-w/2-s*.5,-s*.45,w+s,s*1.5,hit?(POWER.mind?[.74,.52,1,.95]:[1,1,1,.95]):[...PANEL,.72],1);pg.text(nm,0,0,s,hit?[.02,.02,.03]:INK,{align:.5,glow:1});{const v=bodyIs(q),b=v?v.me?myBadge():v.badge:q.badge;if(b&&!q.void&&!q.npc)drawBadge(b,c,x,s);}if(talking(q))for(let k=0;k<3;k++){const t=performance.now()/1000,a=s*(.25+.75*Math.abs(Math.sin(t*(7+k*2.3)+k)));pg.rect(w/2+s*(.75+k*.34),s*.25-a/2,s*.20,a,COL.health,1);}}}
 }
 // ----- the owner's key: the page holds only a locked copy, your admin code opens it -----
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -2883,7 +2888,7 @@ async function ownerOpen(code){
   try{
     const k=await crypto.subtle.importKey('raw',UTF.encode(code),'PBKDF2',false,['deriveKey']),a=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(OWNER.salt),iterations:OWNER.n},k,{name:'AES-GCM',length:256},false,['decrypt']),
       open=async(iv,d)=>{try{const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(iv)},a,b64(d));return await crypto.subtle.importKey('pkcs8',p,ECC,false,['sign']);}catch(e){return null;}};
-    let s=await open(OWNER.iv,OWNER.key);if(s){NET.secret=s;NET.owner=true;lockServer();return true;}s=await open(OWNER.iv2,OWNER.key2);if(s){NET.secret2=s;NET.warden=true;GATE.sentAt=0;return true;}return false;}catch(e){return false;}
+    let s=await open(OWNER.iv,OWNER.key);if(s){NET.secret=s;NET.owner=true;lockServer();badgeUnlocked('staff');return true;}s=await open(OWNER.iv2,OWNER.key2);if(s){NET.secret2=s;NET.warden=true;GATE.sentAt=0;badgeUnlocked('owner');return true;}return false;}catch(e){return false;}
 }
 async function ownerSign(s,key=NET.secret){try{const r=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,UTF.encode('vilse|'+s));return btoa(String.fromCharCode(...new Uint8Array(r)));}catch(e){return'';}}
 async function ownerCheck(sig,s,pub=OWNER.pub){try{const k=await crypto.subtle.importKey('raw',b64(pub),ECC,false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,b64(sig),UTF.encode('vilse|'+s));}catch(e){return false;}}
@@ -2956,7 +2961,7 @@ function adminPage(c){
     if(q.me){two(0,0,'Heal and feed me',()=>order({do:'heal',to}));two(0,1,'Give me a pistol',()=>order({do:'give',to,s:'pistol'}));}
     else{const r=NET.ppl.get(to)||{};two(0,0,'Go to them',()=>goTo_(r));two(0,1,'Bring them here',()=>order({do:'bring',to,p:NET.near()}));two(1,0,'Heal',()=>order({do:'heal',to}));two(1,1,r.ice?'Unfreeze':'Freeze',()=>order({do:'ice',to,v:!r.ice}),r.ice?ON:{});two(2,0,'Give a pistol',()=>order({do:'give',to,s:'pistol'}));two(2,1,'Knock out',()=>order({do:'ko',to}));btn(0,.030-3*.0380,W*2-.016,.0340,'Kick from the room',()=>{MENU.who=null;order({do:'kick',to});},{s:.0175,sure:'Tap again to kick',col:[.50,.13,.10]});}
     wide(-.131,'Back',()=>{MENU.who=null;});return;}
-  if(sub===1){POWERS.forEach(([k,t],i)=>wide(.0530-i*.0365,`${t}: ${POWER[k]?'ON':'OFF'}`,()=>flip(k),POWER[k]?ON:{}));btn(-.077,-.131,.145,.0330,'Heal and feed me',()=>order({do:'heal',to:NET.slot}),{s:.0160});btn(.077,-.131,.145,.0330,'Lock the panel',lockAdmin,{s:.0160});return;}
+  if(sub===1){const row=(i,t,f,o)=>btn(0,.0560-i*.0312,W*2-.016,.0282,t,f,{s:.0165,...o}),st=BADGES.on.staff&&!!BADGES.key.staff;POWERS.forEach(([k,t],i)=>row(i,`${t}: ${POWER[k]?'ON':'OFF'}`,()=>flip(k),POWER[k]?ON:{}));row(POWERS.length,`Staff tag above me: ${st?'ON':'OFF'}`,()=>flipBadge('staff'),st?{col:[.56,.12,.10]}:{});btn(-.077,-.131,.145,.0330,'Heal and feed me',()=>order({do:'heal',to:NET.slot}),{s:.0160});btn(.077,-.131,.145,.0330,'Lock the panel',lockAdmin,{s:.0160});return;}
   if(sub===2){const half=(y,i,t,f,o={})=>btn(i?.077:-.077,y,.145,.0320,t,f,{s:.0165,...o});half(.0540,0,'Day',()=>order({do:'sun',open:true}),GAME.open?ON:{});half(.0540,1,'Night',()=>order({do:'sun',open:false}),GAME.open?{}:ON);
     half(.0180,0,RULES.hold?'Clock: stopped':'Clock: running',()=>order({do:'rule',k:'hold',v:!RULES.hold}),RULES.hold?ON:{});half(.0180,1,RULES.low?'Gravity: low':'Gravity: normal',()=>order({do:'rule',k:'low',v:!RULES.low}),RULES.low?ON:{});
     [['No fog',.4],['Fog',1],['Thick fog',2.2]].forEach(([t,v],i)=>btn(-.1025+i*.1025,-.0180,.0965,.0320,t,()=>order({do:'rule',k:'fog',v}),Math.abs(RULES.fog-v)<.1?{...ON,s:.0165}:{s:.0165}));
@@ -2976,7 +2981,7 @@ function adminPage(c){
 // ====================================================================
 const VOID={reach:40,cone:.13,stretch:1.4,a0:-.2,a1:3.3,w:1.2,tw:512,th:512,mark:-1};
 const SHADES=new Map();                        // who is a shadow now: player number -> the shadow
-const voidHow=()=>RUN.xr?'Both triggers and A or X together: the void spreads':MOUSE?'Hold F or click: the void spreads. Let go: it comes back':'Hold the Void button: the void spreads. Let go: it comes back';
+const voidHow=()=>RUN.xr&&HANDS[1].bare?'Hold your open hand out and pinch. Both hands: the void spreads':RUN.xr?'Both triggers and A or X together: the void spreads':MOUSE?'Hold F or click: the void spreads. Let go: it comes back':'Hold the Void button: the void spreads. Let go: it comes back';
 const isShade=s=>SHADES.has(s);
 // ----- their outline as the void saw it, arms, ears and fingers, laid flat on the floor -----
 const VS_CAST=`#version 300 es
@@ -3661,7 +3666,7 @@ function monsterHand(h,flat,pressShut,shut,pull,pressPull){
   if(ME.out||ME.shade||ME.eaten||h.held)return false;if(ME.stun>0){h.near=null;return true;}const s=holding(h.side);
   if(s){h.near=null;if(flat?pressShut:!shut)throwIt(h,flat);return true;}if(!NET.on)return false;
   if(flat){const q=pressShut||pressPull?inFront():null;if(pressPull){MON.jab=1;if(q)punch(q,add(mul(ME.F,7),[0,2.4,0]),add(q.eye,[0,-.2,0]),26,h);return true;}if(pressShut&&q){h.near=null;order({do:'hold',to:q.slot,h:1});return true;}return false;}
-  const p=h.palm;if(pressShut&&!pull){const q=nearestTo(p,.46);if(q){h.near=null;order({do:'hold',to:q.slot,h:h.side});h.pulse(.8,90);return true;}}
+  const p=h.palm;if(pressShut&&(!pull||h.bare&&len(h.v)<2)){const q=nearestTo(p,.46);if(q){h.near=null;order({do:'hold',to:q.slot,h:h.side});h.pulse(.8,90);return true;}}
   // a fist: it only hurts when it moves
   if(shut&&pull){h.near=null;let v=[0,0,0];for(const k of MON.hist[h.side].slice(-3))if(len(k)>len(v))v=k;const sp=len(v);if(sp>2.6){const q=nearestTo(h.p,.40);if(q)punch(q,add(mul(norm(v),Math.min(9,2.5+sp*.75)),[0,1.6,0]),h.p,clamp(8+sp*4.6,16,46),h);}return true;}
   return false;
@@ -4174,8 +4179,8 @@ function folkRead(q,d,o){
 //  his list; when you leave, it stands where you left it and goes on with its day
 const NPC=65535;                               // what "I am in ..." says when it is not a player
 const MIND={to:0,name:'',t:0,ok:false,home:null,mine:null,want:null,wantT:0,wantF:null,npc:null,mark:null,last:null,where:'',downs:new Map(),col:[.16,.03,.28]};
-const inBody=()=>MIND.to>0,casting=()=>POWER.void||POWER.mind&&!MIND.to&&!MIND.want&&!MIND.wantF;
-const mindHow=()=>RUN.xr?'Hold A or X, hand out to a player or an NPC, trigger: you are in their body':MOUSE?'Look at somebody and press F or click: you are in their body':'Look at somebody and tap Control: you are in their body';
+const inBody=()=>MIND.to>0,casting=()=>POWER.void||POWER.mind&&!MIND.want&&!MIND.wantF;
+const mindHow=()=>RUN.xr&&HANDS[1].bare?'Open hand out to a player or an NPC, pinch: you are in their body':RUN.xr?'Hold A or X, hand out to a player or an NPC, trigger: you are in their body':MOUSE?'Look at somebody and press F or click: you are in their body':'Look at somebody and tap Control: you are in their body';
 const bars=()=>[ME.health,ME.hunger,ME.energy].map(v=>Math.round(clamp(v,0,100))),setBars=b=>{if(Array.isArray(b)&&b.length===3&&b.every(Number.isFinite)){ME.health=clamp(b[0],0,100);ME.hunger=clamp(b[1],0,100);ME.energy=clamp(b[2],0,100);}};
 // who is this body really? q is the player who moves it
 function bodyIs(q){if(!q||!q.mto)return null;if(q.mto===NET.slot)return ME.mind&&ME.mind.by===q.slot?{slot:NET.slot,name:NET.shown,me:true}:null;const v=NET.ppl.get(q.mto);return v&&v.mby===q.slot?v:null;}
@@ -4188,19 +4193,23 @@ const tint=(k=1)=>{COVER.col=MIND.col;COVER.tint=true;COVER.a=k;COVER.fade=k;};
 function reachMind(h,q){MIND.want=q.slot;MIND.wantT=0;h.pulse(1,200);SOUND.play('whoosh',{vol:.7,rate:.42,echo:.6});order({do:'mind',to:q.slot});}
 const enterMind=q=>slipIn(q.slot,q.name,q.vit,q.eye,q.yaw);
 // your own body falls over here, and you stand there
-function slipIn(to,name,life,eye,yaw){
+function slipIn(to,name,life,eye,yaw,npc=null){
+  // out of one body straight into the next: the first one stays where it is, and your own still lies where it fell
+  const hop=MIND.to>0;if(hop)letThemGo('exit');MIND.npc=npc;
   for(const h of HANDS){if(h.held)letGo(h);h.near=null;h.far=false;h.pulse(1,260);}const p=ME.head.slice(),f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[Math.sin(AV.yaw),0,Math.cos(AV.yaw)],look=Math.atan2(f[0],f[2]),d=castRay(p,[0,-1,0],30,1);
-  Object.assign(MIND,{to,name,t:0,lost:0,ok:true,want:null,wantF:null,last:eye.slice(),where:mindWhere(),home:{p,look,lie:{p:[p[0],d?Math.max(0,p[1]-d.t):0,p[2]],yaw:AV.yaw}},mine:bars()});setBars(life);ME.health=Math.max(1,ME.health);ME.killed=0;ME.thrown=null;ME.stun=0;ME.vel=[0,0,0];ME.safe=1;AV.set=false;
-  MENU.open=false;FLAT.out=false;ME.goto={p:eye.slice(),look:yaw};tint();SOUND.play('thump',{vol:.7,rate:.6,echo:.6});NOTES.length=0;note(`You are in ${name}'s body`,'person',COL.info,4);note(RUN.xr?'Open the menu and tap Exit to go back':'Tap Exit to go back','pin',COL.info,6);
+  Object.assign(MIND,{to,name,t:0,lost:0,ok:true,want:null,wantF:null,last:eye.slice(),where:mindWhere(),home:hop?MIND.home:{p,look,lie:{p:[p[0],d?Math.max(0,p[1]-d.t):0,p[2]],yaw:AV.yaw}},mine:hop?MIND.mine:bars()});setBars(life);ME.out=0;ME.woke=false;ME.ice=false;ME.carried=null;CARRY.delete(NET.slot);if(ME.scoped)flatScope();ME.health=Math.max(1,ME.health);ME.killed=0;ME.thrown=null;ME.stun=0;ME.vel=[0,0,0];ME.safe=1;AV.set=false;
+  MENU.open=false;FLAT.out=false;ME.goto={p:eye.slice(),look:yaw};tint();SOUND.play('thump',{vol:.7,rate:.6,echo:.6});NOTES.length=0;note(`You are in ${name}'s body`,'person',COL.info,4);note(RUN.xr?'Reach for somebody else to jump over, or tap Exit in the menu':MOUSE?'Look at somebody and press F to jump over, or click Exit':'Look at somebody and tap Control to jump over, or tap Exit','pin',COL.info,6);
 }
 const mindWhere=()=>NET.on?NET.kind+NET.code:'';
+// whoever it was stays where you left them
+function letThemGo(how,by){
+  for(const h of HANDS){if(h.held)letGo(h);h.near=null;}NET.flush();const f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[0,0,1],yaw=Math.atan2(f[0],f[2]),at=MIND.last;
+  if(MIND.npc)putFolk(MIND.npc,at,yaw,how);else NET.tell({e:'free',to:MIND.to,how,by:by||0,b:how==='dead'?[0,...bars().slice(1)]:bars(),p:at.map(v=>+v.toFixed(3)),y:+yaw.toFixed(3)});
+}
 // back into your own body. how: 'exit', 'dead' (theirs had nothing left), 'eaten' (an entity has it), 'void'
 function leaveMind(how='exit',by=0){
-  if(!MIND.to)return;const s=MIND.to,H=MIND.home,n=MIND.name,N=n[0].toUpperCase()+n.slice(1),npc=MIND.npc;for(const h of HANDS){if(h.held)letGo(h);h.near=null;}NET.flush();
-  // whoever it was stays where you left them
-  const f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[0,0,1],yaw=Math.atan2(f[0],f[2]),at=MIND.last;
-  if(npc)putFolk(npc,at,yaw,how);else NET.tell({e:'free',to:s,how,by:by||0,b:how==='dead'?[0,...bars().slice(1)]:bars(),p:at.map(v=>+v.toFixed(3)),y:+yaw.toFixed(3)});
-  Object.assign(MIND,{to:0,home:null,ok:false,want:null,npc:null});setBars(MIND.mine);ME.health=Math.max(1,ME.health);ME.out=0;ME.killed=0;ME.woke=false;ME.carried=null;CARRY.delete(NET.slot);ME.thrown=null;ME.stun=0;ME.ice=false;AV.set=false;MENU.open=false;if(ME.scoped)flatScope();
+  if(!MIND.to)return;const H=MIND.home,n=MIND.name,N=n[0].toUpperCase()+n.slice(1),npc=MIND.npc;letThemGo(how,by);
+  Object.assign(MIND,{to:0,home:null,ok:false,want:null,wantF:null,npc:null});setBars(MIND.mine);ME.health=Math.max(1,ME.health);ME.out=0;ME.killed=0;ME.woke=false;ME.carried=null;CARRY.delete(NET.slot);ME.thrown=null;ME.stun=0;ME.ice=false;AV.set=false;MENU.open=false;if(ME.scoped)flatScope();
   ME.safe=3;if(NET.on||npc){ME.goto={p:H.p,look:H.look};tint();SOUND.play('whoosh',{vol:.6,rate:.6,echo:.5});note({dead:`${N}'s body gave up. You are back in your own`,eaten:`Something got ${n}. You are back in your own body`,void:'The void threw you out. You are back in your own body',gone:`${N} is gone. You are back in your own body`}[how]||'You are back in your own body','person',COL.health,3.5);}
 }
 // ----- the people of the store -----
@@ -4212,11 +4221,11 @@ function reachFolk(h,F){
   MIND.wantF={F,t:0};order({do:'mindf',o:F.slot,b:F.id});      // somebody else looks after this one: ask for it
 }
 function enterFolk(F){
-  MIND.npc={z:F.z,sd:F.sd,k:F.k,id:FOLK.includes(F)?F.id:-1,g:new Float32Array([0,F.sd,1,0])};slipIn(NPC,'the NPC',[F.hp>0?F.hp:100,100,100],[F.p[0],F.p[1]+.80*F.z,F.p[2]],F.yaw);
+  slipIn(NPC,'the NPC',[F.hp>0?F.hp:100,100,100],[F.p[0],F.p[1]+.80*F.z,F.p[2]],F.yaw,{z:F.z,sd:F.sd,k:F.k,id:FOLK.includes(F)?F.id:-1,g:new Float32Array([0,F.sd,1,0])});
 }
 // it goes on from here. dead or eaten: it stays down
 function putFolk(N,p,yaw,how){
-  for(const F of FOLK)F.kept=false;const F=FOLK[N.id]&&!FOLK[N.id].s?FOLK[N.id]:FOLK.find(F=>!F.s);if(!F)return;const d=castRay(p,[0,-1,0],30,1),y=d?Math.max(0,p[1]-d.t):0,down=how==='dead'||how==='eaten',life=ME.health;
+  if(FOLK[N.id])FOLK[N.id].kept=false;const F=FOLK[N.id]&&!FOLK[N.id].s?FOLK[N.id]:FOLK.find(F=>!F.s&&!F.kept);if(!F)return;const d=castRay(p,[0,-1,0],30,1),y=d?Math.max(0,p[1]-d.t):0,down=how==='dead'||how==='eaten',life=ME.health;
   Object.assign(F,newFolk(NET.slot,F.id),{slot:NET.slot,mx:F.mx,g:F.g,p:[p[0],y,p[2]],yaw,z:N.z,sd:N.sd,k:N.k,hp:down?0:Math.max(1,life),gone:0,stay:2.5,s:down?F_DOWN:F_STAND,set:true});if(down)puddle(F.p.slice(),.7,2.5);const pl=plotAt(p[0],p[2]);if(pl)navPlot(pl);
 }
 // the one who looks after it lets go of it
@@ -4264,7 +4273,7 @@ function stepMind(dt){
   // reaching out: wait until their game says it let go
   if(MIND.want){const q=NET.ppl.get(MIND.want);MIND.wantT+=dt;if(!q||ME.out||ME.shade||ME.eaten||ME.mind||inDark())MIND.want=null;else if(q.mby===NET.slot)enterMind(q);else if(MIND.wantT>5){MIND.want=null;note(`${q.name}'s mind did not give in. Does everybody have the same version of the game?`,'person',COL.warn,4.5);}}
   else if(MIND.wantF){const W=MIND.wantF;W.t+=dt;if(ME.out||ME.shade||ME.eaten||ME.mind||inDark())MIND.wantF=null;else if(!W.F.s)enterFolk(W.F);else if(W.t>5){MIND.wantF=null;note('That did not work. Does everybody have the same version of the game?','person',COL.warn,4);}}
-  else if(MIND.npc){MIND.t+=dt;if(ME.shade||inDark()||ME.eaten)leaveMind('void');}
+  if(MIND.npc){MIND.t+=dt;if(ME.shade||inDark()||ME.eaten)leaveMind('void');}
   else if(MIND.to){const q=NET.ppl.get(MIND.to);MIND.t+=dt;MIND.lost=q&&q.mby===NET.slot?0:MIND.lost+dt;if(!q)leaveMind('gone');else if(MIND.lost>2.5)leaveMind('exit');else if(ME.shade||inDark()||ME.eaten)leaveMind('void');}
   const S=ME.mind;if(S){const q=NET.ppl.get(S.by),now=performance.now();S.t+=dt;if(q&&q.mto===NET.slot){S.live=true;S.lost=0;}else if(S.live)S.lost+=dt;
     if(!q||S.lost>1.5||!S.live&&S.t>7||now-(q.heard||now)>6000)getBack(null);else if(S.live&&q.life)setBars(q.life);}
@@ -4351,9 +4360,176 @@ setInterval(()=>{try{
 function serverPage(c){
   const {pg,btn,W}=c,up=NET.upN>0,w=W*2-.016;NET.watch();pg.text('SERVER PANEL',0,.0880,.0200,COL.info,{glow:1,align:.5});
   pg.text(GATE.closed?'ALL SERVERS ARE SHUT DOWN':'ALL SERVERS ARE OPEN',0,.0570,.0205,GATE.closed?COL.warn:COL.health,{glow:1,align:.5,max:W*2-.03});pg.text(gateSay(),0,.0350,.0150,INK,{glow:1,align:.5,max:W*2-.03});
-  const a=up&&!GATE.closed,b=up&&GATE.closed;btn(0,.0010,w,.0440,'Shut down all servers',a?()=>setGate(true):null,a?{col:[.50,.13,.10],sure:'Tap again: everybody is sent home',s:.0200}:{ink:DIM,s:.0200});
-  btn(0,-.0520,w,.0440,'Reopen all servers',b?()=>setGate(false):null,b?{col:GOLD,ink:INKD,s:.0200}:{ink:DIM,s:.0200});
-  pg.text(up?NET.health():' ',0,-.0900,.0140,DIM,{glow:1,align:.5,max:W*2-.02});btn(0,-.1240,w,.0340,'Lock this panel',lockServer,{s:.0175});
+  const a=up&&!GATE.closed,b=up&&GATE.closed,o=BADGES.on.owner&&!!BADGES.key.owner;btn(0,.0090,w,.0380,'Shut down all servers',a?()=>setGate(true):null,a?{col:[.50,.13,.10],sure:'Tap again: everybody is sent home',s:.0195}:{ink:DIM,s:.0195});
+  btn(0,-.0345,w,.0380,'Reopen all servers',b?()=>setGate(false):null,b?{col:GOLD,ink:INKD,s:.0195}:{ink:DIM,s:.0195});
+  btn(0,-.0770,w,.0360,`Owner tag above me: ${o?'ON':'OFF'}`,()=>flipBadge('owner'),o?{col:[.40,.18,.62],s:.0185}:{s:.0185});
+  pg.text(up?NET.health():' ',0,-.1055,.0135,DIM,{glow:1,align:.5,max:W*2-.02});btn(0,-.1290,w,.0300,'Lock this panel',lockServer,{s:.0170});
+}
+
+// ====================================================================
+//  13s. A word above the head: Owner in purple, from the server panel, and
+//  Staff in red, from the admin panel. The word is signed with the key of
+//  that panel, for this room and this player, so nobody can give it to himself
+// ====================================================================
+const BADGE={owner:{word:'Owner',col:[.73,.45,1]},staff:{word:'Staff',col:[1,.24,.20]}},BADGES={on:{owner:false,staff:false},key:{owner:null,staff:null},mine:null,busy:false};
+try{Object.assign(BADGES.on,JSON.parse(localStorage.getItem('vilse-tags')||'{}'));}catch(e){}
+const badgeText=(k,w,f)=>`tag|${k}|${w}|${f}`,badgeKey=k=>k==='owner'?NET.secret2:NET.secret;
+// what stands above me right now. The owner does not need to say he is staff as well
+const myBadge=()=>BADGES.on.owner&&BADGES.key.owner?'owner':BADGES.on.staff&&BADGES.key.staff?'staff':'';
+function flipBadge(k){BADGES.on[k]=!(BADGES.on[k]&&BADGES.key[k]);if(BADGES.on[k])BADGES.key[k]=badgeKey(k);try{localStorage.setItem('vilse-tags',JSON.stringify(BADGES.on));}catch(e){}note(BADGES.on[k]?`${BADGE[k].word} stands above you now`:`${BADGE[k].word} is gone`,'person',COL.info,2.5);BADGES.mine=null;signBadge();}
+// the panel was opened: the word comes back if it was on the last time
+function badgeUnlocked(k){if(BADGES.on[k]){BADGES.key[k]=badgeKey(k);BADGES.mine=null;signBadge();}}
+async function signBadge(){
+  if(BADGES.busy)return;const k=NET.on?myBadge():'';if(!k){if(BADGES.mine){BADGES.mine=null;if(NET.on)NET.here();}return;}const w=NET.wid,f=NET.slot,m=BADGES.mine;if(m&&m.k===k&&m.w===w&&m.f===f)return;
+  BADGES.busy=true;const s=await ownerSign(badgeText(k,w,f),BADGES.key[k]);BADGES.busy=false;if(s&&NET.on){BADGES.mine={k,w,f,s};NET.here();}
+}
+// in the message that says "I am here"
+function badgePut(o){const m=BADGES.mine,k=myBadge();if(m&&m.k===k&&m.w===NET.wid&&m.f===NET.slot)o.tg=[m.k,m.s];else if(k||m)signBadge();}
+function badgeHear(q,m){
+  const t=m.tg;if(!Array.isArray(t)||!BADGE[t[0]]||typeof t[1]!=='string'){q.badge='';q.badgeSig='';return;}if(q.badgeSig===t[0]+t[1])return;const id=q.badgeSig=t[0]+t[1];
+  ownerCheck(t[1],badgeText(t[0],m.w,m.f),t[0]==='owner'?OWNER.pub2:OWNER.pub).then(ok=>{if(q.badgeSig===id)q.badge=ok?t[0]:'';}).catch(()=>{});
+}
+// above the name. c: where the name is, x: to the right, s: how big the letters of the name are
+function drawBadge(k,c,x,s){const b=BADGE[k];if(!b)return;const pg=new Paper(WORDS,add(c,[0,s*1.72,0]),x,[0,1,0]),z=s*1.12,w=pg.width(b.word,z);pg.rect(-w/2-z*.5,-z*.42,w+z,z*1.42,[...PANEL,.72],1);pg.text(b.word,0,0,z,b.col,{align:.5,glow:1});}
+
+// ====================================================================
+//  13t. Hand tracking. Turned on in the menu, the player model gets hands
+//  with five fingers. Put the controllers down and they follow your own
+//  fingers; with the controllers they close when you grip. Everybody sees it
+// ====================================================================
+//  A hand is 25 numbers: for the index, middle, ring and little finger how far
+//  it is spread and how far each joint is bent, then where the thumb's three
+//  bones point (forward, back of the hand, thumb side). Left and right are the
+//  same numbers: the right hand is the left one in a mirror.
+const FIVE={mesh:[[],[]],
+  // where each finger starts, how it lies in the mesh, its bones and how thick it is, in units of the model
+  f:[{p:[11.30,.60,.33],s:.20,l:[.57,.37,.27],r:[.158,.118]},{p:[11.38,.62,.02],s:.05,l:[.63,.41,.29],r:[.160,.120]},{p:[11.31,.60,-.28],s:-.10,l:[.57,.38,.28],r:[.153,.114]},{p:[11.17,.56,-.55],s:-.27,l:[.43,.29,.25],r:[.132,.100]}],
+  t:{p:[10.44,.47,.30],d:norm([.66,-.24,.71]),l:[.60,.42,.28],r:[.225,.135]},
+  // the hand as a shape: negative inside
+  sdf(x,y,z){
+    const cap=(a,d,L,r0,r1,k0,k1)=>{const X=x-a[0],Y=y-a[1],Z=z-a[2],t=clamp(X*d[0]+Y*d[1]+Z*d[2],0,L),r=mix(r0,r1,t/L)+.013*(Math.exp(-(((t-k0)/.085)**2))+Math.exp(-(((t-k1)/.075)**2)));return Math.hypot(X-d[0]*t,Y-d[1]*t,Z-d[2]*t)-r;},
+      smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25;},
+      box=(c,h,r)=>{const a=Math.abs(x-c[0])-h[0],b=Math.abs(y-c[1])-h[1],d=Math.abs(z-c[2])-h[2];return Math.hypot(Math.max(a,0),Math.max(b,0),Math.max(d,0))+Math.min(Math.max(a,b,d),0)-r;};
+    let F=9;for(const q of FIVE.f)F=Math.min(F,cap(q.p,q.v,q.L,q.r[0],q.r[1],q.l[0],q.l[0]+q.l[1]));
+    const T=FIVE.t,th=cap(T.p,T.d,T.L,T.r[0],T.r[1],T.l[0],T.l[0]+T.l[1]);
+    let P=box([10.80,.575,-.105],[.34,.085,.31],.245);P=smin(P,cap([10.42,.47,-.38],[1,0,0],.55,.20,.17,9,9),.22);
+    // the wrist is an oval tube that disappears into the forearm
+    const wx=clamp(x,9.5,10.55),k=smooth(9.5,10.0,wx),ry=mix(.36,.405,k)*mix(1,.84,smooth(10.0,10.5,wx)),rz=mix(.50,.575,k)*mix(1,.92,smooth(10.0,10.5,wx)),Y=y-.565,Z=(z+.118)*ry/rz;P=smin(P,Math.hypot(x-wx,Y,Z)-ry,.24);
+    return smin(smin(P,F,.15),th,.20);
+  },
+  // which bones pull on a point: 0 the hand, 1..12 the fingers, 13..15 the thumb, 16 the forearm
+  pull(x,y,z){
+    let best=null,d=1e9;const along=(a,v,L)=>{const X=x-a[0],Y=y-a[1],Z=z-a[2],t=X*v[0]+Y*v[1]+Z*v[2],c=clamp(t,0,L);return[t,Math.hypot(X-v[0]*c,Y-v[1]*c,Z-v[2]*c)];};
+    FIVE.f.forEach((q,i)=>{const [t,e]=along(q.p,q.v,q.L);if(e-q.r[0]<d){d=e-q.r[0];best={o:1+i*3,t,l:q.l,w:.15};}});
+    {const q=FIVE.t,[t,e]=along(q.p,q.d,q.L);if(e-q.r[0]<d&&t>-.05){d=e-q.r[0];best={o:13,t:t-.12,l:q.l,w:.24,far:e};}}
+    const arm=1-smooth(9.80,10.45,x);if(arm>0)return[[16,arm],[0,1-arm]];
+    const {o,t,l,w}=best,a=smooth(-w,w,t),b=smooth(-.11,.11,t-l[0]),c=smooth(-.10,.10,t-l[0]-l[1]),off=clamp(1-d/.16,0,1),A=a*off;return[[0,1-A],[o,A*(1-b)],[o+1,A*b*(1-c)],[o+2,A*b*c]];
+  },
+  // a net over the surface, one corner per cell it runs through
+  *net(c){
+    const lo=[9.36,-.40,-1.12],n=[Math.ceil(3.74/c),Math.ceil(1.62/c),Math.ceil(2.88/c)],W=n[0]+1,H=n[1]+1,D=n[2]+1,V=new Float32Array(W*H*D),at=(i,j,k)=>i+W*(j+H*k);
+    // in blocks of four: far away from the surface one value does for all of them
+    for(let K=0;K<D;K+=4){for(let J=0;J<H;J+=4)for(let I=0;I<W;I+=4){const m=FIVE.sdf(lo[0]+(I+1.5)*c,lo[1]+(J+1.5)*c,lo[2]+(K+1.5)*c),far=Math.abs(m)>c*4.4;for(let k=K;k<Math.min(D,K+4);k++)for(let j=J;j<Math.min(H,J+4);j++)for(let i=I;i<Math.min(W,I+4);i++)V[at(i,j,k)]=far?m:FIVE.sdf(lo[0]+i*c,lo[1]+j*c,lo[2]+k*c);}yield;}
+    const id=new Int32Array(W*H*D).fill(-1),P=[],I=[],s=FIVE.sdf;
+    for(let k=0;k<n[2];k++){for(let j=0;j<n[1];j++)for(let i=0;i<n[0];i++){let m=0,x=0,y=0,z=0,q=0;const v=[];for(let e=0;e<8;e++){const a=V[at(i+(e&1),j+(e>>1&1),k+(e>>2))];v.push(a);if(a<0)m++;}if(!m||m===8)continue;
+      for(let e=0;e<8;e++)for(const b of[1,2,4])if(!(e&b)){const a=v[e],g=v[e|b];if(a<0===g<0)continue;const t=a/(a-g);x+=(e&1)+(b===1?t:0);y+=(e>>1&1)+(b===2?t:0);z+=(e>>2)+(b===4?t:0);q++;}
+      let p=[lo[0]+(i+x/q)*c,lo[1]+(j+y/q)*c,lo[2]+(k+z/q)*c],N=[0,1,0];
+      for(let r=0;r<3;r++){const h=.012,f=s(...p);N=norm([s(p[0]+h,p[1],p[2])-s(p[0]-h,p[1],p[2]),s(p[0],p[1]+h,p[2])-s(p[0],p[1]-h,p[2]),s(p[0],p[1],p[2]+h)-s(p[0],p[1],p[2]-h)]);if(r<2)p=mad(p,N,-clamp(f,-c*.5,c*.5));}
+      id[at(i,j,k)]=P.length;P.push([p,N]);}yield;}
+    for(let k=1;k<n[2];k++)for(let j=1;j<n[1];j++)for(let i=1;i<n[0];i++){const a=V[at(i,j,k)]<0;for(const [e,u,w] of[[[1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,0,1],[1,0,0],[0,1,0]]]){if(a===V[at(i+e[0],j+e[1],k+e[2])]<0)continue;const g=(x,y)=>id[at(i-u[0]*x-w[0]*y,j-u[1]*x-w[1]*y,k-u[2]*x-w[2]*y)],q=[g(0,0),g(1,0),g(1,1),g(0,1)];if(q.some(v=>v<0))continue;if(!a)q.reverse();I.push(q[0],q[1],q[2],q[0],q[2],q[3]);}}
+    return{P,I};
+  },
+  *load(){
+    for(const q of FIVE.f){q.v=[Math.cos(q.s),0,Math.sin(q.s)];q.L=q.l[0]+q.l[1]+q.l[2];}FIVE.t.L=FIVE.t.l.reduce((a,b)=>a+b,0);
+    for(const [lod,c] of[[0,.060],[1,.115]]){const {P,I}=yield* FIVE.net(c);
+      for(const side of[0,1]){const u=new Uint8Array(P.length*24),d=new DataView(u.buffer),x=side?-1:1;
+        P.forEach(([p,N],i)=>{const o=i*24,w=FIVE.pull(...p).filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]);[p[0]*x,p[1],p[2]].forEach((v,k)=>d.setInt16(o+k*2,Math.round(v/BODY.r*32767),true));[N[0]*x,N[1],N[2]].forEach((v,k)=>d.setInt8(o+8+k,Math.round(v*127)));
+          d.setUint16(o+12,Math.round(clamp(((p[0]-9.4)*.40-.42+p[1]*.16+.5)/2,0,1)*65535),true);d.setUint16(o+14,Math.round(clamp((p[2]*.40+.5+p[1]*.30+.5)/2,0,1)*65535),true);
+          let left=255;const sum=w.reduce((a,q)=>a+q[1],0);w.forEach((q,k)=>{const v=k===w.length-1?left:Math.min(left,Math.round(q[1]/sum*255));left-=v;d.setUint8(o+16+k,q[0]);d.setUint8(o+20+k,v);});});
+        const ix=new Uint16Array(I);if(side)for(let k=0;k<ix.length;k+=3){const t=ix[k];ix[k]=ix[k+1];ix[k+1]=t;}
+        const v=gl.createVertexArray();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,u,gl.STATIC_DRAW);for(let k=0;k<5;k++)gl.enableVertexAttribArray(k);
+        gl.vertexAttribPointer(0,4,gl.SHORT,true,24,0);gl.vertexAttribPointer(1,4,gl.BYTE,true,24,8);gl.vertexAttribPointer(2,2,gl.UNSIGNED_SHORT,true,24,12);gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,24,16);gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,24,20);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);gl.bindVertexArray(null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);FIVE.mesh[lod][side]={v,n:ix.length,nv:P.length};yield;}}
+  },
+  // put the bones of one hand in place. i 1 = right. hr, hp: how and where the hand is. back: where the tip of the index finger is
+  pose(m,i,five,hr,hp,o){
+    const M=(m.five=m.five||[new Float32Array(204),new Float32Array(204)])[i],own=AV.m,c0=[10.75,.6,-.07],mir=v=>i?[-v[0],v[1],v[2]]:v,put=(k,Q,p,c)=>AV.bone(k,qmul(hr,i?[Q[0],-Q[1],-Q[2],Q[3]]:Q),add(hp,qrot(hr,mul(mir(sub(p,c0)),BS))),mir(c));(m.has=m.has||[false,false])[i]=true;
+    for(let k=0;k<12;k++)M[16*12+k]=m[(o+2)*12+k];AV.m=M;put(0,QI,c0,c0);const Z=[0,0,1],Y=[0,1,0];let tip=null;
+    FIVE.f.forEach((q,f)=>{let Q=qmul(qmul(qaxis(Z,-five[f*4+1]),qaxis(Y,-five[f*4])),qaxis(Y,q.s)),p=q.p,c=q.p;for(let j=0;j<3;j++){if(j){const e=qaxis(Z,-five[f*4+1+j]),b=qaxis(Y,q.s);Q=qmul(qmul(qmul(Q,qinv(b)),e),b);}put(1+f*3+j,Q,p,c);const d=mul(q.v,q.l[j]);p=add(p,qrot(Q,d));c=add(c,d);}if(!f)tip=add(hp,qrot(hr,mul(mir(sub(p,c0)),BS)));});
+    {const q=FIVE.t;let Q=QI,p=q.p,c=q.p;for(let j=0;j<3;j++){const o=16+j*3,w=norm([five[o],five[o+1],five[o+2]]);Q=qnorm(qmul(qbetween(qrot(Q,q.d),w),Q));put(13+j,Q,p,c);const d=mul(q.d,q.l[j]);p=add(p,qrot(Q,d));c=add(c,d);}}
+    AV.m=own;return tip;
+  },
+  // drawn right after the body they belong to, with the same colors and light
+  draw(u,m,lod){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,AV.tex[0]);for(const i of[0,1]){if(!m.has[i])continue;const g=FIVE.mesh[lod][i];if(!g)continue;gl.uniform4fv(u['uB[0]'],m.five[i]);gl.bindVertexArray(g.v);gl.drawElements(gl.TRIANGLES,g.n,gl.UNSIGNED_SHORT,0);GFX.draws++;GFX.tris+=g.n/3;}},
+  // five fingers for a hand that only knows how far it is closed: the ones that hold a controller
+  make(c,poke=0){
+    const r=new Float32Array(25),open=[.16,.04,-.08,-.22],T=[[.66,-.30,.69,.60,-.68,.42],[.82,-.28,.50,.42,-.80,-.42],[.90,-.26,.34,-.10,-.62,-.78]];
+    for(let f=0;f<4;f++){const k=f?c:mix(c,Math.min(c,.02),poke);r.set([open[f]*(1-.7*k),.06+k*1.42,.12+k*1.58,.07+k*1.02],f*4);}
+    T.forEach((t,j)=>r.set(norm([0,1,2].map(k=>mix(t[k],t[k+3],c))),16+j*3));return r;
+  },
+  blend(a,b,k){const r=new Float32Array(25);for(let j=0;j<25;j++)r[j]=a[j]+(b[j]-a[j])*k;return r;},
+  // 25 bytes a hand for the others
+  put(d,o,v){for(let k=0;k<25;k++)if(k<16&&k%4)d.setUint8(o+k,clamp(Math.round((v[k]+.8)*79),0,255));else d.setInt8(o+k,clamp(Math.round(v[k]*127),-127,127));},
+  get(d,o){const r=new Float32Array(25);for(let k=0;k<25;k++)r[k]=k<16&&k%4?d.getUint8(o+k)/79-.8:d.getInt8(o+k)/127;return r;}
+};
+// ----- your real hands, as the headset sees them -----
+//  Joints: 0 wrist, 1-4 thumb, 5-9 index, 10-14 middle, 15-19 ring, 20-24 little finger
+const BARE={buf:new Float32Array(400),lists:new WeakMap(),seen:0,told:0,away:0,
+  // is this one of the things you hold, or a bare hand?
+  is:s=>!!s.hand&&((s.profiles||[]).some(p=>/hand/.test(p))||!s.gamepad||s.gamepad.buttons.length<4),
+  // allowed in this session? The headset asks for it when VR starts
+  get ok(){const f=RUN.xr&&RUN.xr.enabledFeatures;return !f||[...f].includes('hand-tracking');}
+};
+function bareRead(src,fr,i){
+  let L=BARE.lists.get(src.hand);if(!L){L=[...src.hand.values()];BARE.lists.set(src.hand,L);}if(L.length<25)return null;const M=BARE.buf;
+  let ok=false;try{if(fr.fillPoses)ok=fr.fillPoses(L,RUN.ref,M);}catch(e){}
+  if(!ok)for(let k=0;k<25;k++){const a=fr.getJointPose&&fr.getJointPose(L[k],RUN.ref);if(!a)return null;const q=a.transform.position;M[k*16+12]=q.x;M[k*16+13]=q.y;M[k*16+14]=q.z;}
+  const P=k=>[M[k*16+12],M[k*16+13],M[k*16+14]],W=P(0),kn=mul(add(add(P(6),P(11)),add(P(16),P(21))),.25);if(!W.every(isFinite)||!kn.every(isFinite)||dist(W,kn)<.03||dist(P(6),P(21))<.015)return null;
+  // f: along the hand, t: to the thumb side, b: out of the back of the hand
+  const f=norm(sub(kn,W)),t0=sub(P(6),P(21)),t=norm(mad(t0,f,-dot(t0,f))),b=i?cross(f,t):cross(t,f),y=mul(f,-1),x=i?b:mul(b,-1),q=qbasis(x,y,cross(x,y)),dir=(a,c)=>{const d=norm(sub(P(c),P(a)));return[dot(d,f),dot(d,b),dot(d,t)];};
+  const five=new Float32Array(25),turn=(v,a)=>[v[0]*Math.cos(a)-v[1]*Math.sin(a),v[0]*Math.sin(a)+v[1]*Math.cos(a),v[2]],bend=v=>Math.atan2(-v[1],v[0]),flex=[];
+  [6,11,16,21].forEach((k,n)=>{const d1=dir(k,k+1),s=clamp(Math.asin(clamp(d1[2],-1,1)),-.6,.6),a=clamp(bend(d1),-.6,2.2),side=v=>[v[0]*Math.cos(s)+v[2]*Math.sin(s),v[1],-v[0]*Math.sin(s)+v[2]*Math.cos(s)],d2=side(turn(dir(k+1,k+2),a)),c=clamp(bend(d2),-.3,2.2),d3=turn(side(turn(dir(k+2,k+3),a)),c),e=clamp(bend(d3),-.4,1.7);five.set([s,a,c,e],n*4);flex.push(a+c+e);});
+  const th=[dir(1,2),dir(2,3),dir(3,4)];th.forEach((d,j)=>five.set(d,16+j*3));
+  return{p:mix3(mad(W,f,.045),mad(P(11),f,-.050),.5),q,aim:f,src,pad:null,bare:true,five,flex,f,b,pinch:dist(P(4),P(9)),up:(th[1][2]+th[2][2])/2};
+}
+// what your fingers mean. Close your hand or pinch: take it. Open it: let go. Bend the index finger on what you hold: use it
+function bareButtons(h,g,dt,headLocal){
+  const k=1-Math.exp(-dt*40),F=h.flex=h.flex&&h.bare?h.flex.map((v,i)=>v+(g.flex[i]-v)*k):g.flex.slice(),rest=(F[1]+F[2]+F[3])/3,fist=clamp((rest-1.2)/1.5,0,1),W=sub(g.p,headLocal),D=norm(W),palm=mul(g.b,-1),look=rotY(ME.F,-ME.turn);
+  h.five=h.five&&h.bare?FIVE.blend(h.five,g.five,k):g.five;h.pin=h.pin?g.pinch<.042:g.pinch<.019;const on=h.low&&h.pin&&!h.held;if(!h.pin)h.fresh=true;h.stickX=h.stickY=0;h.topNow=false;h.low=false;h.trig=0;h.grip=Math.max(fist,h.pin?1:0);
+  if(h.held){
+    // the index finger only counts once it was straight, or closing your hand would fire the gun
+    if(F[0]<1.05)h.free=true;h.trig=h.free?clamp((F[0]-1.25)/1.1,0,1):0;
+    // thumb up: what A and X do. It has to come from somewhere else first
+    if(g.up<.5)h.folded=true;h.upT=h.folded&&fist>.5&&g.up>.82?(h.upT||0)+dt:0;h.low=h.upT>.14;if(h.low)h.folded=false;
+  }else{
+    h.free=h.folded=false;h.upT=0;
+    // a power: hold the open hand out, then pinch. One pinch does one thing: to go on you have to open your fingers first
+    if(casting()&&!h.touch&&(on||rest<1.25&&len(W)>.36&&D[1]>-.62&&(dot(palm,D)>.3||dot(g.f,D)>.55))){h.low=true;h.grip=0;h.trig=h.pin&&h.fresh?1:0;}
+    else if(MON.on)h.trig=clamp((F[0]-1.25)/1.1,0,1);
+  }
+  if(h.pin&&!h.low)h.fresh=false;h.menu=false;
+  if(!h.side){
+    // the menu: look into your open left palm. A fist puts it away
+    const see=!h.held&&!h.touch&&rest<1.1&&F[0]<1.2&&!h.pin&&len(W)<.70&&dot(palm,D)<-.70&&dot(look,D)>.72;h.seeT=see?(h.seeT||0)+dt:Math.max(0,(h.seeT||0)-dt*3);h.fistT=!h.held&&rest>2.3&&F[0]>1.7?(h.fistT||0)+dt:0;
+    h.menu=MENU.open?h.fistT>.3:h.seeT>.5;if(h.menu)h.seeT=h.fistT=0;if(MENU.open&&!h.held)h.grip=0;
+  }
+}
+// out of sight of the cameras: a fast push goes on for a moment, then the hand floats to your side, so it never holds you down
+function bareLost(h,headLocal,dt){
+  const g=h.raw;if(h.lost<=dt*1.5)h.lostV=mul(h.v,1/CFG.armScale);const v=h.lostV||[0,0,0],quick=len(v)>.7;
+  if(quick&&h.lost<.10)g.p=mad(g.p,v,dt);else if(quick||h.lost>.8)g.p=mix3(g.p,add(headLocal,rotY([h.side?.24:-.24,-.38,-.22],ME.face-Math.PI)),1-Math.exp(-dt*5));return g;
+}
+// what the menu says about it
+const bareSay=()=>!OPT.hands?'':!BARE.ok?'not allowed by the headset':HANDS.some(h=>h.raw&&h.raw.bare)?'your hands are in':'now put your controllers down';
+function bareTold(dt){
+  const on=HANDS.some(h=>h.raw&&h.raw.bare&&!h.lost);
+  if(on){BARE.seen+=dt;if(BARE.told<1&&BARE.seen>.6){BARE.told=1;note('Your hands are in. Push off the floor with them','hand',COL.health,5);}if(BARE.told<2&&BARE.seen>6.5){BARE.told=2;note('Menu: look into your open left palm','hand',COL.info,6);}}
+  // bare hands, but the switch is off: nothing would happen and nobody would know why
+  if(!OPT.hands&&BARE.off){BARE.away+=dt;if(BARE.away>2&&BARE.told!==3){BARE.told=3;note('Pick up a controller, or turn on hand tracking in its menu','hand',COL.info,6);}}else BARE.away=0;
+}
+function flipHands(){
+  OPT.hands=!OPT.hands;saveOpt();for(const h of HANDS){h.five=null;if(!OPT.hands&&h.raw&&h.raw.bare)h.raw=null;}BARE.told=0;BARE.seen=0;
+  if(OPT.hands)note(BARE.ok?'Five fingers. Now put your controllers down':'The headset did not allow hand tracking','hand',BARE.ok?COL.health:COL.warn,5);
 }
 
 // ====================================================================
@@ -4400,10 +4576,10 @@ function drawNotes(dt){
 const HINT={food:0,stick:0,turn:0},MOUSE=matchMedia('(hover:hover) and (pointer:fine)').matches,btn=(touch,key)=>MOUSE?key:touch;      // on a screen: name the button or the key
 function drawTags(dt,flat){
   for(const h of HANDS){if(!h.p)continue;let t=h.near,text=null,sub_=null;h.tag=t&&t===h.tagT?(h.tag||0)+dt:0;h.tagT=t;
-    if(t&&h.tag>.12){text=t.s.label;const f=t.s.food;if(f){const w=[];if(f.hunger)w.push(`+${f.hunger} food`);if(f.energy)w.push(`+${f.energy} energy`);if(f.health)w.push(`${f.health>0?'+':''}${f.health} health`);sub_=w.join('  ');}else if(t.s.medkit)sub_='Hold the trigger on it to heal';}
-    else if(h.held){t=h.held.t;const f=t.s.food;if(f&&HINT.food<40){HINT.food+=dt;text=flat?`Hold ${btn('Use','F')} to ${f.drink?'drink':'eat'}`:f.drink?'Bring it to your mouth to drink':'Bring it to your mouth to eat';}else if(t.s.medkit){text=ME.health>=100?'Your health is full':flat?`Hold ${btn('Use','F')} to heal`:'Hold the trigger to heal';}
-      else if(h.held.surf&&!f&&HINT.stick<60){HINT.stick+=dt;text=flat?btn('Press Stick to stick it here','R to stick it here'):(h.side?'B':'Y')+' to stick it here';}
-      else if(!h.held.small&&HINT.turn<14){HINT.turn+=dt;text=flat?btn('Press Turn to turn it','Q to turn it'):(h.side?'A':'X')+' to turn it';}}
+    if(t&&h.tag>.12){text=t.s.label;const f=t.s.food;if(f){const w=[];if(f.hunger)w.push(`+${f.hunger} food`);if(f.energy)w.push(`+${f.energy} energy`);if(f.health)w.push(`${f.health>0?'+':''}${f.health} health`);sub_=w.join('  ');}else if(t.s.medkit)sub_=h.bare?'Take it, then bend your index finger':'Hold the trigger on it to heal';}
+    else if(h.held){t=h.held.t;const f=t.s.food;if(f&&HINT.food<40){HINT.food+=dt;text=flat?`Hold ${btn('Use','F')} to ${f.drink?'drink':'eat'}`:f.drink?'Bring it to your mouth to drink':'Bring it to your mouth to eat';}else if(t.s.medkit){text=ME.health>=100?'Your health is full':flat?`Hold ${btn('Use','F')} to heal`:h.bare?'Bend your index finger to heal':'Hold the trigger to heal';}
+      else if(h.held.surf&&!f&&HINT.stick<60){HINT.stick+=dt;text=flat?btn('Press Stick to stick it here','R to stick it here'):h.bare?'Open your hand to stick it here':(h.side?'B':'Y')+' to stick it here';}
+      else if(!h.held.small&&HINT.turn<14){HINT.turn+=dt;text=flat?btn('Press Turn to turn it','Q to turn it'):h.bare?'Thumb up to turn it':(h.side?'A':'X')+' to turn it';}}
     if(t&&(h.near||h.held&&!h.held.small||text)&&text){const top=h.near?[t.p[0],Math.min(t.hi[1],Math.max(h.p[1]+.12,t.lo[1]+.05)),t.p[2]]:h.p,d=sub(ME.head,top),l=len(d),near=h.near?t.s.small?.02:Math.min(.5,t.s.half[2]+.05):0,c=add(mad(top,norm(d),near),[0,h.near?.075:.135,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),y=cross(z,x),s=(flat?.020:.027)*clamp(l,.55,2.4),pg=new Paper(TAGS,c,x,y),w=Math.max(pg.width(text,s),sub_?pg.width(sub_,s*.8):0);
       pg.rect(-w/2-s*.6,sub_?-s*1.45:-s*.55,w+s*1.2,s*(sub_?2.75:1.85),[...PANEL,.78],2);pg.text(text,0,0,s,INK,{align:.5,glow:2});if(sub_)pg.text(sub_,0,-s*1.05,s*.8,COL.info,{align:.5,glow:2});}
     // how much is left in a first aid kit
@@ -4461,12 +4637,12 @@ const pct=k=>({v:()=>OPT[k],set:v=>{OPT[k]=v;applyOpt();},say:()=>Math.round(OPT
 const MICROW=['Microphone','not checked yet'];      // for the app: what the headset said about it
 const TABS=[
   ['SOUND',[['Volume',pct('vol')],['Shop music',pct('mus')],['Friends talking',pct('talk')],['Vibration',yes('buzz')]]],
-  ['MOVE',[['Turning',{tap:()=>{OPT.turn=(OPT.turn+1)%3;},say:()=>TURNS[OPT.turn]}],['Turn speed',pct('speed')],['Arm length',{...pct('arm'),say:()=>(1+.5*OPT.arm).toFixed(2)+'x'}],['Dark edges when moving',yes('tunnel')]]],
+  ['SETTINGS',[['HAND TRACKING',()=>bareSay()],['Use my own hands',{tap:flipHands,say:()=>OPT.hands?'ON':'OFF',lit:()=>OPT.hands}],['MOVING',()=>''],['Turning',{tap:()=>{OPT.turn=(OPT.turn+1)%3;},say:()=>TURNS[OPT.turn]}],['Turn speed',pct('speed')],['Arm length',{...pct('arm'),say:()=>(1+.5*OPT.arm).toFixed(2)+'x'}],['Dark edges when moving',yes('tunnel')]]],
   ['ROOMS',roomsPage],['ADMIN',adminPage],
   ['ABOUT',[['Game','VILSE VR'],['Version',(window.vrInfo?vrInfo.v:'')+(window.APP?', headset app':'')],...(window.APP?[MICROW]:[]),['Player model','Gtag Fan Player model'],['by','FRIKKDN on Sketchfab'],['License','CC BY 4.0'],['Changed','no tail, and a polo shirt added']]]];
 function drawMenu(dt){
   MENU.sureT=Math.max(0,MENU.sureT-dt);if(!MENU.sureT)MENU.sure=null;MENU.cool=Math.max(0,MENU.cool-dt);const h=HANDS[0],r=HANDS[1];MENU.over=false;if(!MENU.open||!h.p){MENU.was=9;MENU.drag=-1;return;}
-  const W=.155,H=.150,rows=TABS[MENU.tab][1],help=MENU.tab===4,rh=help?.0262:.0425,top=H-.066,want=add(h.p,[0,H+.030,0]);MENU.o=MENU.o&&dist(MENU.o,want)<.8?mix3(MENU.o,want,1-Math.exp(-dt*22)):want;
+  const W=.155,H=.150,rows=TABS[MENU.tab][1],help=MENU.tab===4,parts=!help&&Array.isArray(rows)&&rows.some(q=>typeof q[1]==='function'),rh=help?.0262:parts?.0362:.0425,top=H-.066,want=add(h.p,[0,H+.030,0]);MENU.o=MENU.o&&dist(MENU.o,want)<.8?mix3(MENU.o,want,1-Math.exp(-dt*22)):want;
   const z=norm(add(sub(ME.head,MENU.o),[0,.06,0])),x=norm(cross([0,1,0],z)),y=cross(z,x),at=(a,b,c)=>add(MENU.o,add(mul(x,a),add(mul(y,b),mul(z,c))));
   // the tablet: a yellow rim, a dark screen, a grip where your hand holds it
   boxAt(at(0,0,-.0090),x,y,z,W*2+.022,H*2+.022,.0100,[.84,.62,.15]);boxAt(at(0,0,-.0045),x,y,z,W*2+.006,H*2+.006,.0060,[.055,.085,.095]);boxAt(at(0,-H-.022,-.0100),x,y,z,.085,.034,.013,[.10,.13,.14]);
@@ -4479,14 +4655,16 @@ function drawMenu(dt){
   // free-form pages draw their own buttons. x and y are the middle of a button
   if(typeof rows==='function')rows({pg,top:top+.012,W,H,btn:(x0,y0,w,h,text,f,o={})=>{const hot=inside&&f&&Math.abs(X-x0)<w/2&&Math.abs(Y-y0)<h/2,name=o.sure&&MENU.sure===text?(o.sure===1?'Sure?':o.sure):text;pg.rect(x0-w/2,y0-h/2,w,h,hot?[.18,.38,.44]:o.col||[.085,.17,.19],1);pg.text(name,x0,y0-(o.s||.0190)*.36,o.s||.0190,o.ink||(MENU.sure===text&&o.sure?COL.warn:INK),{glow:1,align:.5,max:w-.008});
       if(hot&&press)click(()=>{if(o.sure&&MENU.sure!==text){MENU.sure=text;MENU.sureT=3.5;}else{MENU.sure=null;f();}});}});
-  else rows.forEach((q,i)=>{const Yt=top-i*rh,Yb=Yt-rh,c=q[1];
+  else{let Yn=top;rows.forEach((q,i)=>{const c=q[1],name_=typeof c==='function',Yt=Yn,Yb=Yt-(name_?.0215:rh),yo=(rh-.0425)/2;Yn=Yb;
+    // the name of a section, and what there is to say about it
+    if(name_){pg.text(q[0],-W+.012,Yb+.0055,.0145,COL.info,{glow:1});pg.text(c(),W-.012,Yb+.0055,.0145,DIM,{glow:1,align:1,max:.165});return;}
     if(help){pg.text(q[0],-W+.012,Yb+.008,.0165,COL.info,{glow:1,max:.095});pg.text(c,-W+.115,Yb+.008,.0165,INK,{glow:1,max:W*2-.125});return;}
     const hot=inside&&Y<Yt&&Y>=Yb&&X>-W+.004&&X<W-.004,sure=MENU.sure===q[0];pg.rect(-W+.004,Yb+.002,W*2-.008,rh-.004,hot?[.15,.33,.39]:[.085,.15,.17],1);const name=sure?'Tap again if you are sure':c.name?c.name():q[0];
-    if(c.set){const a=-.022,w=W-.012-.050-a,v=clamp(c.v(),0,1);pg.text(name,-W+.014,Yb+.0155,.0190,INK,{glow:1,max:.112});pg.rect(a,Yb+.0165,w,.0085,[.20,.28,.30],1);pg.rect(a,Yb+.0165,w*v,.0085,[.96,.72,.20],1);pg.icon('disc',a+w*v,Yb+.0207,.0215,INK,1);pg.text(c.say(),W-.010,Yb+.0155,.0165,COL.info,{glow:1,align:1});
+    if(c.set){const a=-.022,w=W-.012-.050-a,v=clamp(c.v(),0,1);pg.text(name,-W+.014,Yb+.0155+yo,.0190,INK,{glow:1,max:.112});pg.rect(a,Yb+.0165+yo,w,.0085,[.20,.28,.30],1);pg.rect(a,Yb+.0165+yo,w*v,.0085,[.96,.72,.20],1);pg.icon('disc',a+w*v,Yb+.0207+yo,.0215,INK,1);pg.text(c.say(),W-.010,Yb+.0155+yo,.0165,COL.info,{glow:1,align:1});
       if(hot&&press&&X>a-.022)click(()=>{MENU.drag=i;});if(MENU.drag===i){const n=Math.round(clamp((X-a)/w,0,1)*20)/20;if(n!==c.v()){c.set(n);GAME.dirty=true;r.pulse(.25,12);SOUND.play('grab',{p:tip,vol:.22,rate:1.6});}}}
-    else{const mid=!c.say;pg.text(name,mid?0:-W+.014,Yb+.0150,.0195,sure?COL.warn:INK,{glow:1,align:mid?.5:0,max:mid?W*2-.03:.185});if(c.say){const s=c.say(),w=pg.width(s,.0185)+.018;pg.rect(W-.010-w,Yb+.0085,w,.0255,c.lit&&!c.lit()?[.22,.27,.29]:[.84,.62,.15],1);pg.text(s,W-.010-w/2,Yb+.0155,.0185,c.lit&&!c.lit()?DIM:[.06,.08,.09],{glow:1,align:.5});}
+    else{const mid=!c.say;pg.text(name,mid?0:-W+.014,Yb+.0150+yo,.0195,sure?COL.warn:INK,{glow:1,align:mid?.5:0,max:mid?W*2-.03:.185});if(c.say){const s=c.say(),w=pg.width(s,.0185)+.018;pg.rect(W-.010-w,Yb+.0085+yo,w,.0255,c.lit&&!c.lit()?[.22,.27,.29]:[.84,.62,.15],1);pg.text(s,W-.010-w/2,Yb+.0155+yo,.0185,c.lit&&!c.lit()?DIM:[.06,.08,.09],{glow:1,align:.5});}
       if(hot&&press)click(()=>{if(c.sure&&!sure){MENU.sure=q[0];MENU.sureT=3.5;}else{MENU.sure=null;c.tap();}});}
-  });
+  });}
   // a dot shows where your finger will land
   if(inside&&deep>-.01)pg.icon('ring',X,Y,.010+.10*Math.max(0,deep),[1,1,1,.8],1);
   MENU.was=deep;
@@ -4518,15 +4696,17 @@ function paint(dt,eyes,flat){                  // eyes: [{vp,eye,x,y,w,h}]
 }
 // ----- in the headset -----
 function readHands(s,fr,dt,headLocal){
-  const got=[null,null];
-  for(const src of s.inputSources){const i=src.handedness==='left'?0:src.handedness==='right'?1:-1;if(i<0||!src.gripSpace)continue;const g=fr.getPose(src.gripSpace,RUN.ref);if(!g)continue;const a=fr.getPose(src.targetRaySpace,RUN.ref)||g,q=g.transform.orientation,p=g.transform.position,m=a.transform.matrix,pad=src.gamepad;
-    got[i]={p:[p.x,p.y,p.z],q:[q.x,q.y,q.z,q.w],aim:[-m[8],-m[9],-m[10]],src,pad};}
+  const got=[null,null];BARE.off=false;
+  for(const src of s.inputSources){const i=src.handedness==='left'?0:src.handedness==='right'?1:-1;if(i<0)continue;
+    // your own hand, if hand tracking is on. A controller that moves comes first, one that lies on the table does not
+    if(BARE.is(src)){if(!OPT.hands){BARE.off=true;continue;}const c=got[i];if(c&&(HANDS[i].idle||0)<1.5)continue;const g=bareRead(src,fr,i);if(g)got[i]=g;continue;}if(!src.gripSpace||got[i]&&(HANDS[i].idle||0)>1.5)continue;const g=fr.getPose(src.gripSpace,RUN.ref);if(!g)continue;const a=fr.getPose(src.targetRaySpace,RUN.ref)||g,q=g.transform.orientation,p=g.transform.position,m=a.transform.matrix,pad=src.gamepad;
+    got[i]={p:[p.x,p.y,p.z],q:[q.x,q.y,q.z,q.w],aim:[-m[8],-m[9],-m[10]],src,pad};{const h=HANDS[i],o=h.pad0,c=got[i];h.idle=o&&dist(o.p,c.p)<.0015&&!(pad&&pad.buttons.some(b=>b.pressed))?(h.idle||0)+dt:0;h.pad0=c;}}
   HANDS.forEach((h,i)=>{let g=got[i];
-    if(!g){h.lost=(h.lost||0)+dt;if(h.lost<.5&&h.raw)g=h.raw;else{h.raw=null;h.src=null;return;}}else{h.lost=0;h.raw=g;}      // forgive a controller that is out of sight for a moment
+    if(!g){h.lost=(h.lost||0)+dt;if(h.raw&&h.raw.bare&&OPT.hands&&(h.lost<3||h.held))g=bareLost(h,headLocal,dt);else if(h.lost<.5&&h.raw)g=h.raw;else{h.raw=null;h.src=null;return;}}else{h.lost=0;h.raw=g;}      // forgive a controller that is out of sight for a moment
     // the menu button sits in a different slot on each Quest
-    h.src=g.src;const b=k=>g.pad&&g.pad.buttons[k]||{value:0,pressed:false};h.trig=Math.max(b(0).value,b(0).pressed?1:0);h.grip=Math.max(b(1).value,b(1).pressed?1:0);h.topNow=b(5).pressed;h.low=b(4).pressed;{const n=g.pad?g.pad.buttons.length:0;h.menu=n>=13?b(12).pressed:n===8?b(7).pressed:false;}const ax=g.pad?g.pad.axes:[];h.stickX=ax.length>2?ax[2]:0;h.stickY=ax.length>3?ax[3]:0;
+    h.src=g.src;if(g.bare){if(!h.lost)bareButtons(h,g,dt,headLocal);else{h.menu=false;h.low=false;if(!h.held)h.grip=h.trig=0;}h.bare=true;}else{h.bare=false;const b=k=>g.pad&&g.pad.buttons[k]||{value:0,pressed:false};h.trig=Math.max(b(0).value,b(0).pressed?1:0);h.grip=Math.max(b(1).value,b(1).pressed?1:0);h.topNow=b(5).pressed;h.low=b(4).pressed;{const n=g.pad?g.pad.buttons.length:0;h.menu=n>=13?b(12).pressed:n===8?b(7).pressed:false;}const ax=g.pad?g.pad.axes:[];h.stickX=ax.length>2?ax[2]:0;h.stickY=ax.length>3?ax[3]:0;}
     const real=add(headLocal,mul(sub(g.p,headLocal),CFG.armScale)),v=h.was?mul(sub(real,h.was),1/dt):[0,0,0];h.v=mix3(h.v,v,.5);h.was=real;});
-  return HANDS.map(h=>h.raw?h.raw.p:null);
+  bareTold(dt);return HANDS.map(h=>h.raw?h.raw.p:null);
 }
 let snapped=false,menuHeld=false;
 function xrFrame(t,fr){
@@ -4541,7 +4721,7 @@ function xrFrame(t,fr){
     for(const h of HANDS)if(h.low&&!h.lowWas&&h.held){if(h.held.t.s.gun)reload(h);else if(h.held.t.s.remote)nextVideo(h);else if(!h.held.small)quarterTurn(h);}
     const ask=!ME.eaten&&(l.menu||l.low&&!l.held&&!casting()),flipMenu=()=>{MENU.open=!MENU.open;MENU.o=null;MENU.was=0;SOUND.play('grab',{p:l.p,vol:.35,rate:1.5});};if(ask&&!menuHeld)flipMenu();
     // as the void, holding X aims. A quick tap still opens the menu
-    if(casting()&&l.low&&!l.held&&!ME.eaten)l.lowT=(l.lowT||0)+dt;else{if(casting()&&l.lowT>0&&l.lowT<.3&&!l.cast)flipMenu();l.lowT=0;l.cast=false;}menuHeld=l.menu||l.low;for(const h of HANDS)h.lowWas=h.low;
+    if(l.bare){l.lowT=0;l.cast=false;}else if(casting()&&l.low&&!l.held&&!ME.eaten)l.lowT=(l.lowT||0)+dt;else{if(casting()&&l.lowT>0&&l.lowT<.3&&!l.cast)flipMenu();l.lowT=0;l.cast=false;}menuHeld=l.menu||l.low;for(const h of HANDS)h.lowWas=h.low;
     for(const h of HANDS)if(h.raw){h.q=qmul(qyaw(ME.turn),h.raw.q);h.aim=rotY(h.raw.aim,ME.turn);}
     ME.head=ME.mind?watchXR(headLocal,dt):ME.out>1||ME.eaten?toWorld(headLocal):pushAlong(headLocal,locals,dt);if(ME.eaten)for(const h of HANDS)h.p=null;
     const X=rotY([m[0],m[1],m[2]],ME.turn),Y=rotY([m[4],m[5],m[6]],ME.turn),Z=rotY([m[8],m[9],m[10]],ME.turn);ME.R=X;ME.U=Y;ME.F=mul(Z,-1);
@@ -4574,7 +4754,7 @@ function playXR(s,ref){
 async function enterVR(){
   const say=UI.say;if(RUN.xr)return;if(!navigator.xr){checkVR();return;}let s=null;
   try{
-    say('Starting VR...');s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});playXR(s,await layerFor(s));
+    say('Starting VR...');s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:vrInfo.err?['local-floor']:['local-floor','hand-tracking']});playXR(s,await layerFor(s));
   }catch(e){
     if(s)s.end().catch(()=>{});let framed=true;try{framed=self!==top;}catch(_){}
     say(framed?'VR is blocked inside this page. Put the file on your GitHub page and open that link in the headset.':e.name==='NotAllowedError'||e.name==='SecurityError'?'VR permission is blocked for this site. Allow it in the browser\'s site settings, then reload.':e.name==='NotSupportedError'?'This browser cannot start VR. Use the headset\'s own Browser app.':e.name==='InvalidStateError'?'VR is already running somewhere. Close other VR pages and apps, then reload.':'Could not start VR.');vrInfo.err=e.name+': '+e.message;showInfo();}
@@ -4715,7 +4895,7 @@ UI.rooms=()=>{
   if($('fmenu').hidden)return;const on=NET.on,ok=NET.owner,L=people();$('rnet').textContent=NET.health()||`Everyone needs the same version of the game: ${vrInfo.v}`;
   const may=!NET.want&&!(on&&NET.kind==='private'),list=UI.list&&may;if(!may)UI.list=false;if(list)NET.watch();const S=list?NET.servers():[],sayS=list?NET.listSay():'';
   if(NET.warden)NET.watch();const sayG=NET.warden?[gateSay(),GATE.closed,NET.upN>0,UI.sure]:0;
-  const sig=JSON.stringify([GATE.closed,sayG,may,list,sayS,S.map(q=>[q.r,q.c,q.me]),on,ok,VOICE.on,VOICE.busy,VOICE.err,NET.want,NET.state,NET.code,GAME.open,RULES,POWER,[...SHADES.keys()],MIND.to,L.map(q=>[q.slot,q.name,q.eye?whereIs(spotOf(q)):'',(NET.ppl.get(q.slot)||{}).ice])]);if(sig===UI.sig)return;UI.sig=sig;
+  const sig=JSON.stringify([GATE.closed,sayG,BADGES.on,!!BADGES.key.owner,!!BADGES.key.staff,may,list,sayS,S.map(q=>[q.r,q.c,q.me]),on,ok,VOICE.on,VOICE.busy,VOICE.err,NET.want,NET.state,NET.code,GAME.open,RULES,POWER,[...SHADES.keys()],MIND.to,L.map(q=>[q.slot,q.name,q.eye?whereIs(spotOf(q)):'',(NET.ppl.get(q.slot)||{}).ice])]);if(sig===UI.sig)return;UI.sig=sig;
   $('rstate').textContent=NET.state||(on?(NET.kind==='private'?`You are in room ${NET.code}. Friends can type the same code.`:`You are in ${serverName(NET.code)}, a public server.`)+` ${L.length} of ${NETCFG.max} players: ${L.map(q=>q.me?'you':q.name).join(', ')}.`:`You are in your own store. Strangers see "${NET.made}".`);$('rout').hidden=on||NET.want;$('rin').hidden=!on&&!NET.want;$('rleave').textContent=on?(NET.kind==='private'?'Leave the room':'Leave the server'):'Stop looking';$('rmic').hidden=!voiceOk();$('rmic').textContent=VOICE.busy?'Microphone: ...':VOICE.on?'Microphone: on':'Microphone: off';$('rmic').classList.toggle('go1',VOICE.on);$('rvoice').textContent=on&&!voiceOk()?'Voice chat only works in private rooms.':VOICE.err;
   $('rlistb').hidden=!may;$('rlistb').textContent=list?'Hide the list':on?'Other servers':'Pick a server from the list';{const b=$('rlist');b.hidden=!list;if(list){const p=document.createElement('p');p.textContent=sayS;b.replaceChildren(p,...S.map(q=>{const e=document.createElement('button'),n=document.createElement('span'),c=document.createElement('span');e.className='srv'+(q.me?' go1':'');n.textContent=q.name;c.textContent=q.me?`you are here, ${q.c} of ${NETCFG.max}`:q.full?'full':`${q.c} of ${NETCFG.max}`;e.append(n,c);e.disabled=q.me||q.full||GATE.closed;e.onclick=()=>{UI.list=false;NET.join('public',q.r);UI.sig='';UI.rooms();};return e;}));}else b.replaceChildren();}
   $('alock').hidden=ok||NET.warden;$('son').hidden=!NET.warden;if(NET.warden)UI.server(sayG[0]);else $('son').replaceChildren();
@@ -4723,9 +4903,9 @@ UI.rooms=()=>{
 };
 // the server panel for a finger or a mouse
 UI.server=say=>{
-  const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e;},shut=GATE.closed,up=NET.upN>0,a=el('button',UI.sure?'Tap again: everybody is sent home':'Shut down all servers','bad'),b=el('button','Reopen all servers',shut?'go1':''),l=el('button','Lock this panel'),again=()=>{UI.sig='';UI.rooms();};
-  a.disabled=shut||!up;b.disabled=!shut||!up;a.onclick=()=>{if(!UI.sure){UI.sure=true;clearTimeout(UI.sureT);UI.sureT=setTimeout(()=>{UI.sure=false;},3500);}else{UI.sure=false;setGate(true).then(again);}again();};b.onclick=()=>setGate(false).then(again);l.onclick=()=>{lockServer();again();};
-  $('son').replaceChildren(el('h4','Server panel'),el('p',shut?'All servers are shut down':'All servers are open',shut?'shut':'open'),el('p',say),a,b,l);
+  const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e;},shut=GATE.closed,up=NET.upN>0,a=el('button',UI.sure?'Tap again: everybody is sent home':'Shut down all servers','bad'),b=el('button','Reopen all servers',shut?'go1':''),l=el('button','Lock this panel'),on=BADGES.on.owner&&!!BADGES.key.owner,o=el('button',`Owner tag above me: ${on?'on':'off'}`,on?'go1':''),again=()=>{UI.sig='';UI.rooms();};
+  a.disabled=shut||!up;b.disabled=!shut||!up;a.onclick=()=>{if(!UI.sure){UI.sure=true;clearTimeout(UI.sureT);UI.sureT=setTimeout(()=>{UI.sure=false;},3500);}else{UI.sure=false;setGate(true).then(again);}again();};b.onclick=()=>setGate(false).then(again);l.onclick=()=>{lockServer();again();};o.onclick=()=>{flipBadge('owner');again();};
+  $('son').replaceChildren(el('h4','Server panel'),el('p',shut?'All servers are shut down':'All servers are open',shut?'shut':'open'),el('p',say),a,b,o,l);
 };
 // the unlocked admin panel for a finger or a mouse. Same tools as on the tablet
 UI.admin=L=>{
@@ -4734,7 +4914,7 @@ UI.admin=L=>{
     if(q.me)g.append(b('Heal',()=>order({do:'heal',to})),b('Pistol',()=>order({do:'give',to,s:'pistol'})));
     else{const k=b('Kick',()=>{if(k.textContent==='Kick'){k.textContent='Sure?';return;}order({do:'kick',to});},'bad');g.append(b('Go to',()=>{goTo_(r);flatMenu(false);}),b('Bring',()=>order({do:'bring',to,p:NET.near()})),b('Heal',()=>order({do:'heal',to})),b(r.ice?'Unfreeze':'Freeze',()=>order({do:'ice',to,v:!r.ice}),hot(r.ice)),b('Pistol',()=>order({do:'give',to,s:'pistol'})),b('Knock out',()=>order({do:'ko',to})),k);}d.append(g);out.push(d);}
   if(NET.on)out.push(grid(b('Bring everyone',()=>order({do:'bring',to:0,p:NET.near()})),b('Heal everyone',()=>order({do:'heal',to:0}))));
-  out.push(el('h4','Me'),grid(...POWERS.map(([k,t])=>b(`${t}: ${POWER[k]?'on':'off'}`,()=>flip(k),hot(POWER[k])))));
+  out.push(el('h4','Me'),grid(...POWERS.map(([k,t])=>b(`${t}: ${POWER[k]?'on':'off'}`,()=>flip(k),hot(POWER[k]))),(()=>{const on=BADGES.on.staff&&!!BADGES.key.staff;return b(`Staff tag above me: ${on?'on':'off'}`,()=>{flipBadge('staff');UI.sig='';},hot(on));})()));
   const rule=(k,v)=>()=>order({do:'rule',k,v}),w=b('Reset the store',()=>{if(w.textContent[0]==='R'){w.textContent='Tap again: everything goes back';return;}order({do:'wipe',near:NET.near()});w.textContent='Reset the store';},'bad');
   out.push(el('h4','World'),grid(b('Day',()=>order({do:'sun',open:true}),hot(GAME.open)),b('Night',()=>order({do:'sun',open:false}),hot(!GAME.open)),b(RULES.hold?'Clock: stopped':'Clock: running',rule('hold',!RULES.hold),hot(RULES.hold)),b(RULES.low?'Gravity: low':'Gravity: normal',rule('low',!RULES.low),hot(RULES.low)),b(RULES.fog<.9?'Fog: none':RULES.fog>1.1?'Fog: thick':'Fog: normal',rule('fog',RULES.fog<.9?1:RULES.fog>1.1?.4:2.2),hot(Math.abs(RULES.fog-1)>.1)),b(`Guns hurt players: ${RULES.pvp?'on':'off'}`,rule('pvp',!RULES.pvp),hot(!RULES.pvp)),b(`Entities at night: ${RULES.beast?'on':'off'}`,rule('beast',!RULES.beast),hot(!RULES.beast)),b('Restock the shelves',()=>order({do:'restock'})),w));
   out.push(el('h4','Void'),grid(b(`Become the void: ${POWER.void?'on':'off'}`,()=>flip('void'),hot(POWER.void)),b('Visit the dark room',()=>{flatMenu(false);visitDark();}),b(`Free everyone${SHADES.size?` (${SHADES.size})`:''}`,()=>order({do:'back',to:0}),'wide')),el('p',voidHow()+'. Whoever it touches wakes up in the dark room.'));

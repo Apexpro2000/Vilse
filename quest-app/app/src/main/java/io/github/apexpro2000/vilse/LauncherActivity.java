@@ -2,6 +2,7 @@ package io.github.apexpro2000.vilse;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
@@ -14,6 +15,8 @@ import androidx.browser.customtabs.CustomTabsCallback;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Starts the little server with the game in it, then opens it in the headset's browser, straight in VR. */
 public class LauncherActivity extends com.meta.androidbrowserhelper.trusted.LauncherActivity {
@@ -54,10 +57,26 @@ public class LauncherActivity extends com.meta.androidbrowserhelper.trusted.Laun
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // ----- hand tracking -----
+    // Most headsets allow it when the app is installed. If one wants to ask, it asks here as well, but only once
+
+    private static final String HANDS = "com.oculus.permission.HAND_TRACKING";
+
+    private boolean askForHands() {
+        if (checkSelfPermission(HANDS) == PackageManager.PERMISSION_GRANTED) return false;
+        SharedPreferences asked = getSharedPreferences("asked", Context.MODE_PRIVATE);
+        if (asked.getBoolean("hands", false)) return false;
+        asked.edit().putBoolean("hands", true).apply();
+        return true;
+    }
+
     @Override
     protected boolean shouldLaunchImmediately() {
-        if (micAllowed()) return true;
-        requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
+        List<String> ask = new ArrayList<>();
+        if (!micAllowed()) ask.add(Manifest.permission.RECORD_AUDIO);
+        if (askForHands()) ask.add(HANDS);
+        if (ask.isEmpty()) return true;
+        requestPermissions(ask.toArray(new String[0]), 1);
         // the question covers this screen. If nothing did that for a while, it is not coming: start without it
         new Handler(Looper.getMainLooper()).postDelayed(() -> { if (!covered) go(); }, 5000);
         return false;
