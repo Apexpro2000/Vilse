@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+// The password of key.p12. It is not in this repository: GitHub keeps it as the secret VILSE_KEY
+def keyPassword_ = System.getenv('VILSE_KEY')
+
+android {
+    namespace 'io.github.apexpro2000.vilse'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.apexpro2000.vilse'
+        minSdk 29
+        targetSdk 34
+        versionCode((project.findProperty('number') ?: '1') as int)
+        versionName '5.' + (project.findProperty('number') ?: '1')
+    }
+    signingConfigs {
+        release {
+            storeFile file('../key.p12')
+            storeType 'pkcs12'
+            storePassword keyPassword_
+            keyAlias 'vilse'
+            keyPassword keyPassword_
+        }
+    }
+    buildTypes { release { minifyEnabled false; if (keyPassword_) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'html' }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    // Meta's version of Google's Android Browser Helper: it opens the headset's browser straight in VR, without tabs or an address bar
+    implementation 'com.meta.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    implementation 'com.meta.androidbrowserhelper:horizonpermissions:1.0.0'
+    implementation 'androidx.browser:browser:1.8.0'
+}

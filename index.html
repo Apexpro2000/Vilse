@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VILSE VR</title>
+<script>
+// Packed as an app for the headset (the address ends in ?app): no start page, straight into VR. Opening the app counts as the tap that VR wants
+window.APP=/[?&]app\b/.test(location.search)?{s:null,n:0,err:'',quit:false}:null;
+if(window.APP){
+  document.documentElement.classList.add('app');
+  APP.ask=()=>{if(APP.s||APP.busy||APP.quit||!navigator.xr)return;APP.busy=true;APP.n++;navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}).then(s=>{APP.busy=false;APP.s=s;APP.err='';s.addEventListener('end',()=>{APP.s=null;APP.quit=true;APP.show();});APP.show();if(APP.got)APP.got(s);},e=>{APP.busy=false;APP.err=e.name+': '+e.message;APP.show();});};
+  // only seen when the headset did not let us in by itself, or after leaving VR
+  APP.show=()=>{const b=document.getElementById('appgo');if(!b)return;b.hidden=!!APP.s||!APP.quit&&APP.n<4;document.getElementById('appsay').textContent=APP.s||b.hidden?'':APP.quit?'':APP.err;};
+  APP.back=()=>APP.show();
+  if(navigator.xr){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok)APP.ask();},()=>{});if(navigator.xr.addEventListener)navigator.xr.addEventListener('sessiongranted',()=>APP.ask());}
+  for(const t of[500,1500,3000,6000,10000,15000])setTimeout(()=>APP.ask(),t);addEventListener('load',()=>APP.ask());document.addEventListener('visibilitychange',()=>{if(document.hidden)APP.quit=false;else APP.ask();});      // back in the app after leaving it: straight in again
+}
+</script>
 <meta name="claude:search" content="A VR survival sandbox set in a huge foggy furniture store, in the style of 3008 on Roblox. You move by pushing off the floor and walls with your hands like Gorilla Tag, grab almost any furniture and stick it to floors, pillars or other furniture, eat at cafes, drink, and heal with first aid kits, and play with friends in private rooms by code or with others in public rooms. Pillars run from A1 to Z26 and each has a computer and a mirror. On a phone or computer you can look around with touch, or mouse and keys.">
 <style>
 @font-face{font-family:'Store';font-weight:500;src:url(data:font/woff;base64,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) format('woff')}
@@ -22,6 +35,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <canvas id="c" aria-label="The store"></canvas>
 
 <style>
+#app{display:none}.app #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#143c45;color:#f6f1e3;padding:20px;text-align:center}.app #title{display:none}#appgo{min-height:64px;padding:14px 34px;background:var(--yellow);color:var(--ink);font:800 24px Store,sans-serif;border:0}#appgo[hidden]{display:none}
 #title{position:fixed;inset:0;overflow:auto;display:flex;padding:20px 16px}
 .sign{margin:auto;width:min(440px,100%);background:var(--yellow);box-shadow:0 18px 50px #0007}
 .sign .in{padding:22px 22px 18px}
@@ -35,16 +49,13 @@ h1{margin:0;font-weight:800;font-size:clamp(56px,19vw,92px);line-height:.86;lett
 .go button:disabled{opacity:.55;cursor:default}
 #msg{margin:12px 0 0;min-height:1.4em}
 .keys{background:var(--petrol);color:#eef4f2;padding:16px 22px 18px}
-.keys h2{margin:0 0 8px;font-size:17px;font-weight:800;color:var(--yellow)}
-.keys dl{margin:0;display:grid;grid-template-columns:minmax(0,8.2em) minmax(0,1fr);gap:5px 12px;font-size:15px}
-.keys dt{font-weight:800}
-.keys dd{margin:0}
-.keys p{margin:12px 0 0;font-size:15px}
+.keys p{margin:0;font-size:15px}
 #title .by{font-size:13px}.by a{color:inherit}
 #diag{margin:10px 0 0;font-size:13px;opacity:.75;overflow-wrap:anywhere}
 @media (max-aspect-ratio:1/1){#title{display:block;padding-top:44vh}.sign{margin:0 auto}}
 @media (min-width:960px) and (min-aspect-ratio:1/1){.sign{margin:auto auto auto 5vw}}
 </style>
+<div id="app"><p id="appsay"></p><button id="appgo" hidden onclick="APP.quit=false;APP.ask()">Enter VR</button></div>
 <main id="title">
   <div class="sign">
     <div class="in">
@@ -55,19 +66,6 @@ h1{margin:0;font-weight:800;font-size:clamp(56px,19vw,92px);line-height:.86;lett
       <p id="msg" role="status">Loading the store...</p>
     </div>
     <div class="keys">
-      <h2>In the headset</h2>
-      <dl>
-        <dt>Move</dt><dd>Push off the floor, walls and furniture with your hands</dd>
-        <dt>Pick up</dt><dd>Grip</dd>
-        <dt>Stick it</dt><dd>Top button on the hand that holds it: B or Y</dd>
-        <dt>Turn it</dt><dd>Lower button, A or X: a quarter turn</dd>
-        <dt>Eat and drink</dt><dd>Bring it to your mouth</dd>
-        <dt>Heal</dt><dd>Hold the trigger on a first aid kit</dd>
-        <dt>Look round</dt><dd>Right stick, left or right</dd>
-        <dt>Closer, further</dt><dd>Stick up or down while holding furniture</dd>
-        <dt>Trigger</dt><dd>Switches lamps and TVs</dd>
-        <dt>Menu</dt><dd>Menu button on your left hand, or X with that hand empty. Tap it with your right finger</dd>
-      </dl>
       <p class="by">Player model: <a href="https://sketchfab.com/3d-models/gtag-fan-player-model-texured-rigged-baf12382d45c40afb7a6f278028f7424" target="_blank" rel="noopener">Gtag Fan Player model</a> by FRIKKDN, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: no tail, and a polo shirt added.</p>
       <p id="diag"></p>
     </div>
@@ -97,7 +95,7 @@ h1{margin:0;font-weight:800;font-size:clamp(56px,19vw,92px);line-height:.86;lett
 #fmenu output{text-align:right;font-variant-numeric:tabular-nums}
 #fmenu div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#fmenu button{min-height:48px;padding:6px 8px;background:#0c262c;color:#fff;font-weight:800}#fmenu h3{margin:16px 0 4px;color:var(--yellow);font-size:17px}#fmenu p{margin:0}#fmenu .wide{grid-column:1/-1}#fmenu label input:not([type=range]):not([type=checkbox]){font:inherit;min-height:44px;width:100%;padding:6px 10px;border:0;background:#f6f1e3;color:var(--ink)}#rcode,#acodei{text-transform:uppercase}#fmenu #alock{grid-template-columns:7em minmax(0,1fr) auto}#fmenu #alock button{padding:6px 14px}
 #fmenu button:disabled{opacity:.45}
-#fmenu .stack{display:block}#fmenu h4{margin:14px 0 6px;font-size:15px;color:#cfe3e0}#fmenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}#fmenu .who{padding:10px 0;border-top:1px solid #ffffff22}#fmenu .who b{display:block;margin-bottom:8px;overflow-wrap:anywhere}#fmenu .who .grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}#fmenu .who button{min-height:44px;font-size:14px;padding:4px}#fmenu .bad{background:#8a2018}#fmenu select{font:inherit;min-height:44px;width:100%;padding:6px 8px;border:0;background:#f6f1e3;color:var(--ink)}#rnet{font-size:14px;opacity:.8}
+#fmenu .stack{display:block}#fmenu h4{margin:14px 0 6px;font-size:15px;color:#cfe3e0}#fmenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}#fmenu .who{display:block;padding:10px 0;border-top:1px solid #ffffff22}#fmenu .who b{display:block;margin-bottom:8px;overflow-wrap:anywhere}#fmenu .who .grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}#fmenu .who button{min-height:44px;font-size:14px;padding:4px}#fmenu .bad{background:#8a2018}#fmenu select{font:inherit;min-height:44px;width:100%;padding:6px 8px;border:0;background:#f6f1e3;color:var(--ink)}#rnet{font-size:14px;opacity:.8}
 #fmenu .go1{background:var(--yellow);color:var(--ink)}
 #pad{position:absolute;right:14px;bottom:22px;display:grid;grid-template-columns:76px 76px;gap:10px}
 #pad button{height:76px;border-radius:50%;background:#0c1c21b8;color:#fff;font-weight:800;font-size:15px}
@@ -2187,7 +2185,7 @@ function heal(h,t,dt){                         // hold the trigger on a first ai
 function flick(t){t.on=t.on?0:1;if(t.s.tv)tune(t,0);t.rec[15]=lit(t);SOUND.play('plastic',{p:t.p,vol:.4,rate:1.8});if(t.s.tv)tvSound(t);noteMoved(t);}
 // ----- everything one hand does in one frame -----
 function useHand(h,dt,flat){
-  if(ME.mind){h.near=null;h.far=false;return;}if(ME.eaten||ME.carried)return;if(!h.p){if(h.held)letGo(h);return;}
+  if(ME.mind){h.near=null;h.far=false;return;}if(ME.eaten||ME.carried)return;if(!h.p){if(h.held)letGo(h);h.near=null;h.far=false;return;}
   const shut=h.shut?h.grip>.3:h.grip>.55,pull=h.pull?h.trig>.25:h.trig>.5,top=h.topNow,pressShut=shut&&!h.shut,pressPull=pull&&!h.pull,pressTop=top&&!h.top;h.shut=shut;h.pull=pull;h.top=top;if(!pull){h.full=false;h.heal=0;}
   if(h.held&&h.held.t.gone)h.held=null;
   if(h.held&&!shut){letGo(h);}
@@ -4361,7 +4359,7 @@ function drawNotes(dt){
 // ----- little name tags on what you reach for, and hints on what you hold -----
 const HINT={food:0,stick:0,turn:0},MOUSE=matchMedia('(hover:hover) and (pointer:fine)').matches,btn=(touch,key)=>MOUSE?key:touch;      // on a screen: name the button or the key
 function drawTags(dt,flat){
-  for(const h of HANDS){let t=h.near,text=null,sub_=null;h.tag=t&&t===h.tagT?(h.tag||0)+dt:0;h.tagT=t;
+  for(const h of HANDS){if(!h.p)continue;let t=h.near,text=null,sub_=null;h.tag=t&&t===h.tagT?(h.tag||0)+dt:0;h.tagT=t;
     if(t&&h.tag>.12){text=t.s.label;const f=t.s.food;if(f){const w=[];if(f.hunger)w.push(`+${f.hunger} food`);if(f.energy)w.push(`+${f.energy} energy`);if(f.health)w.push(`${f.health>0?'+':''}${f.health} health`);sub_=w.join('  ');}else if(t.s.medkit)sub_='Hold the trigger on it to heal';}
     else if(h.held){t=h.held.t;const f=t.s.food;if(f&&HINT.food<40){HINT.food+=dt;text=flat?`Hold ${btn('Use','F')} to ${f.drink?'drink':'eat'}`:f.drink?'Bring it to your mouth to drink':'Bring it to your mouth to eat';}else if(t.s.medkit){text=ME.health>=100?'Your health is full':flat?`Hold ${btn('Use','F')} to heal`:'Hold the trigger to heal';}
       else if(h.held.surf&&!f&&HINT.stick<60){HINT.stick+=dt;text=flat?btn('Press Stick to stick it here','R to stick it here'):(h.side?'B':'Y')+' to stick it here';}
@@ -4424,7 +4422,7 @@ const TABS=[
   ['SOUND',[['Volume',pct('vol')],['Shop music',pct('mus')],['Friends talking',pct('talk')],['Vibration',yes('buzz')]]],
   ['MOVE',[['Turning',{tap:()=>{OPT.turn=(OPT.turn+1)%3;},say:()=>TURNS[OPT.turn]}],['Turn speed',pct('speed')],['Arm length',{...pct('arm'),say:()=>(1+.5*OPT.arm).toFixed(2)+'x'}],['Dark edges when moving',yes('tunnel')]]],
   ['ROOMS',roomsPage],['ADMIN',adminPage],
-  ['HELP',[['Move','push off the floor and walls'],['Grip','pick things up'],['B or Y','stick what you hold'],['A or X','turn it'],['Stick','turn, or move furniture'],['Food, drink','bring it to your mouth'],['First aid','hold the trigger on it'],['Trigger','lamps and TVs']]]];
+  ['ABOUT',[['Game','VILSE VR'],['Version',window.vrInfo?vrInfo.v:''],['Player model','Gtag Fan Player model'],['by','FRIKKDN on Sketchfab'],['License','CC BY 4.0'],['Changed','no tail, and a polo shirt added']]]];
 function drawMenu(dt){
   MENU.sureT=Math.max(0,MENU.sureT-dt);if(!MENU.sureT)MENU.sure=null;MENU.cool=Math.max(0,MENU.cool-dt);const h=HANDS[0],r=HANDS[1];MENU.over=false;if(!MENU.open||!h.p){MENU.was=9;MENU.drag=-1;return;}
   const W=.155,H=.150,rows=TABS[MENU.tab][1],help=MENU.tab===4,rh=help?.0262:.0425,top=H-.066,want=add(h.p,[0,H+.030,0]);MENU.o=MENU.o&&dist(MENU.o,want)<.8?mix3(MENU.o,want,1-Math.exp(-dt*22)):want;
@@ -4518,16 +4516,24 @@ function pace(s,dt){
   const want=1/(s.frameRate||72);RUN.slow=clamp(RUN.slow+(dt>want*1.45?1:-.22),0,60);if(RUN.slow<40||RUN.eased>2)return;RUN.slow=0;RUN.eased=(RUN.eased||0)+1;const l=s.renderState.baseLayer;
   try{if(l&&l.fixedFoveation!==undefined&&l.fixedFoveation!==null&&l.fixedFoveation<1)l.fixedFoveation=1;else if(s.updateTargetFrameRate&&s.supportedFrameRates&&s.frameRate>72)s.updateTargetFrameRate(72).catch(()=>{});}catch(e){}
 }
+// get a session ready to draw in, and find the floor
+async function layerFor(s){
+  await gl.makeXRCompatible();const layer=new XRWebGLLayer(s,gl,{antialias:true,framebufferScaleFactor:1});try{if('fixedFoveation' in layer)layer.fixedFoveation=.5;}catch(e){}
+  s.updateRenderState({baseLayer:layer,depthNear:.04,depthFar:150});
+  try{return await s.requestReferenceSpace('local-floor');}catch(e){return(await s.requestReferenceSpace('local')).getOffsetReferenceSpace(new XRRigidTransform({x:0,y:-1.6,z:0}));}
+}
+// into the store
+function playXR(s,ref){
+  // the browser only allows sound after a press. The first trigger or grip counts
+  SOUND.start().catch(()=>{});for(const k of['select','squeeze'])s.addEventListener(k,()=>{if(!SOUND.ctx||SOUND.ctx.state!=='running')SOUND.start().catch(()=>{});});
+  RUN.ref=ref;RUN.xr=s;RUN.last=0;RUN.flat=false;sizeMe();ME.goto=randomSpot();ME.ready=false;ME.safe=3;fillUp();GAME.playing=true;UI.mode('vr');hashRoom();for(const h of HANDS)Object.assign(h,{held:null,shut:false,p:null});
+  s.addEventListener('end',()=>{for(const h of HANDS){if(h.held)letGo(h);h.p=null;h.menu=false;h.src=null;h.raw=null;}GAME.at=storeSpot().slice();NET.leave();DARK.from=null;RUN.xr=null;save();gl.bindFramebuffer(gl.FRAMEBUFFER,null);MENU.open=false;UI.mode('title');checkVR();requestAnimationFrame(flatFrame);});
+  s.requestAnimationFrame(xrFrame);
+}
 async function enterVR(){
   const say=UI.say;if(RUN.xr)return;if(!navigator.xr){checkVR();return;}let s=null;
   try{
-    say('Starting VR...');s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});SOUND.start().catch(()=>{});await gl.makeXRCompatible();
-    const layer=new XRWebGLLayer(s,gl,{antialias:true,framebufferScaleFactor:1});try{if('fixedFoveation' in layer)layer.fixedFoveation=.5;}catch(e){}
-    s.updateRenderState({baseLayer:layer,depthNear:.04,depthFar:150});
-    try{RUN.ref=await s.requestReferenceSpace('local-floor');}catch(e){RUN.ref=(await s.requestReferenceSpace('local')).getOffsetReferenceSpace(new XRRigidTransform({x:0,y:-1.6,z:0}));}
-    RUN.xr=s;RUN.last=0;RUN.flat=false;sizeMe();ME.goto=randomSpot();ME.ready=false;ME.safe=3;fillUp();GAME.playing=true;UI.mode('vr');hashRoom();for(const h of HANDS)Object.assign(h,{held:null,shut:false,p:null});
-    s.addEventListener('end',()=>{for(const h of HANDS){if(h.held)letGo(h);h.p=null;h.menu=false;h.src=null;h.raw=null;}GAME.at=storeSpot().slice();NET.leave();DARK.from=null;RUN.xr=null;save();gl.bindFramebuffer(gl.FRAMEBUFFER,null);MENU.open=false;UI.mode('title');checkVR();requestAnimationFrame(flatFrame);});
-    s.requestAnimationFrame(xrFrame);
+    say('Starting VR...');s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});playXR(s,await layerFor(s));
   }catch(e){
     if(s)s.end().catch(()=>{});let framed=true;try{framed=self!==top;}catch(_){}
     say(framed?'VR is blocked inside this page. Put the file on your GitHub page and open that link in the headset.':e.name==='NotAllowedError'||e.name==='SecurityError'?'VR permission is blocked for this site. Allow it in the browser\'s site settings, then reload.':e.name==='NotSupportedError'?'This browser cannot start VR. Use the headset\'s own Browser app.':e.name==='InvalidStateError'?'VR is already running somewhere. Close other VR pages and apps, then reload.':'Could not start VR.');vrInfo.err=e.name+': '+e.message;showInfo();}
@@ -4561,12 +4567,48 @@ function flatFrame(t){
 function fail(e){if(RUN.err)return;RUN.err=e.message;console.error(e);vrInfo.err=e.message+' '+String(e.stack||'').split('\n')[1];showInfo();}
 
 // ====================================================================
+//  15b. The game as an app for the headset. There is no start page: the
+//  page asks for VR the moment it opens (00_page.html), and while the store
+//  loads you see a loading sign in the headset. The system closes an app
+//  that shows nothing for too long, so the sign is drawn from the start
+// ====================================================================
+//  The sign is painted with nothing but small cleared boxes. That needs no
+//  shaders and no models, and it leaves the graphics as the loader left them
+const LOADING={at:0,done:0,n:0,gap:0,last:0,o:null,f:null};
+const SIGNS={V:['10001','10001','10001','10001','10001','01010','00100'],I:['111','010','010','010','010','010','111'],L:['10000','10000','10000','10000','10000','10000','11111'],S:['01111','10000','10000','01110','00001','00001','11110'],E:['11111','10000','10000','11110','10000','10000','11111']};
+// boxes on a board of 2 by 1 metres: x, y (from the middle), width, height, color
+function signBoxes(){
+  const r=[],u=.052,Y=[.925,.694,.110],word='VILSE',wide=[...word].reduce((a,k)=>a+SIGNS[k][0].length+1,-1)*u;let x=-wide/2;
+  for(const k of word){SIGNS[k].forEach((row,j)=>{for(let i=0;i<row.length;){if(row[i]!=='1'){i++;continue;}let n=i;while(row[n]==='1')n++;r.push([x+i*u,.30-(j+1)*u,(n-i)*u,u,Y]);i=n;}});x+=(SIGNS[k][0].length+1)*u;}
+  const w=wide,h=.050,y=-.20,g=.010;r.push([-w/2-g,y-g,w+g*2,h+g*2,Y],[-w/2,y,w,h,[.045,.13,.155]],[-w/2,y,Math.max(.004,w*LOADING.at),h,Y]);return r;
+}
+function drawSign(s,fr){
+  const L=LOADING,layer=s.renderState.baseLayer,vp=L.ref&&fr.getViewerPose(L.ref);if(!layer)return;
+  const was=[gl.getParameter(gl.FRAMEBUFFER_BINDING),gl.isEnabled(gl.SCISSOR_TEST),gl.getParameter(gl.SCISSOR_BOX),gl.getParameter(gl.COLOR_CLEAR_VALUE),gl.getParameter(gl.COLOR_WRITEMASK)];
+  gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);gl.clearColor(.028,.085,.100,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(vp){
+    // the board hangs still in front of you and follows when you turn away
+    const m=vp.transform.matrix,p=[m[12],m[13],m[14]],f=norm([-m[8],0,-m[10]]);if(!L.o||dot(L.f,f)<.75||Math.hypot(L.from[0]-p[0],L.from[1]-p[1],L.from[2]-p[2])>1.2){L.f=f;L.from=p;L.o=mad(p,f,2.2);}
+    const X=norm(cross([0,1,0],mul(L.f,-1))),all=signBoxes();gl.enable(gl.SCISSOR_TEST);
+    for(const v of vp.views){const w=layer.getViewport(v),M=mm(v.projectionMatrix,v.transform.inverse.matrix),at=(x,y)=>{const q=[L.o[0]+X[0]*x,L.o[1]+y,L.o[2]+X[2]*x],c=k=>M[k]*q[0]+M[k+4]*q[1]+M[k+8]*q[2]+M[k+12],W=c(3);return W>.05?[w.x+(c(0)/W*.5+.5)*w.width,w.y+(c(1)/W*.5+.5)*w.height]:null;};
+      for(const [x,y,a,b,c] of all){const k=[at(x,y),at(x+a,y),at(x,y+b),at(x+a,y+b)];if(k.some(q=>!q))continue;const x0=Math.max(w.x,Math.round(Math.min(k[0][0],k[2][0]))),x1=Math.min(w.x+w.width,Math.round(Math.max(k[1][0],k[3][0]))),y0=Math.max(w.y,Math.round(Math.min(k[0][1],k[1][1]))),y1=Math.min(w.y+w.height,Math.round(Math.max(k[2][1],k[3][1])));if(x1<=x0||y1<=y0)continue;gl.scissor(x0,y0,x1-x0,y1-y0);gl.clearColor(c[0],c[1],c[2],1);gl.clear(gl.COLOR_BUFFER_BIT);}}
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,was[0]);gl.scissor(...was[2]);if(was[1])gl.enable(gl.SCISSOR_TEST);else gl.disable(gl.SCISSOR_TEST);gl.clearColor(...was[3]);gl.colorMask(...was[4]);
+}
+// the headset let us in. Show the sign until the store stands, then go in
+async function appSession(s){
+  const L=LOADING;try{const ref=await layerFor(s);L.ref=ref;}catch(e){vrInfo.err=e.name+': '+e.message;showInfo();return;}
+  const turn=(t,fr)=>{if(APP.s!==s||RUN.xr)return;if(vrInfo.ready){playXR(s,L.ref);return;}s.requestAnimationFrame(turn);const now=performance.now();if(L.last)L.gap=Math.max(L.gap,now-L.last);L.last=now;L.n++;try{drawSign(s,fr);}catch(e){console.warn(e);}};s.requestAnimationFrame(turn);
+}
+if(window.APP&&gl){APP.got=appSession;if(APP.s)appSession(APP.s);}
+
+// ====================================================================
 //  16. The page around the game, and starting everything up
 // ====================================================================
 const $=id=>document.getElementById(id);
 const UI={
   say(t){$('msg').textContent=t;},
-  mode(m){$('title').hidden=m!=='title';$('hud').hidden=m!=='flat';},
+  mode(m){if(window.APP&&m==='title')APP.back();$('title').hidden=m!=='title';$('hud').hidden=m!=='flat';},
   hud(H){                                      // numbers for the flat preview
     if(this.aim!==!!ME.scoped){this.aim=!!ME.scoped;$('scope').hidden=!this.aim;$('dot').style.visibility=this.aim?'hidden':'';$('keys2').style.visibility=this.aim?'hidden':'';}
     {const k=(MIND.to?'x'+MIND.name:'')+(ME.mind?'w'+ME.mind.name:'');if(this.mind!==k){this.mind=k;$('bexit').hidden=!MIND.to;$('bexit').textContent=MIND.to?`Exit ${MIND.name}'s body${MOUSE?' (X)':''}`:'';$('ruled').hidden=!ME.mind;$('ruled').textContent=ME.mind?`${ME.mind.name} controls you. You can only watch`:'';$('hud').classList.toggle('held',!!ME.mind);}}
@@ -4652,7 +4694,7 @@ function wireUp(){
 }
 async function boot(){
   if(!gl){UI.say('This browser has no WebGL 2, which the store needs. Try Chrome, or the headset\'s own Browser app.');return;}
-  const rest=()=>new Promise(r=>setTimeout(r,0));let k=0;const total=Object.keys(PAINT).length+Object.keys(BRUSH).length+1+SHAPES.length+6+SOUND.steps,step=()=>UI.say(`Loading the store... ${Math.min(99,Math.round(++k/total*100))}%`);let t=performance.now();
+  const rest=()=>new Promise(r=>setTimeout(r,0));let k=0;const total=Object.keys(PAINT).length+Object.keys(BRUSH).length+1+SHAPES.length+6+SOUND.steps,step=()=>{const p=Math.min(99,Math.round(++k/total*100));LOADING.at=p/100;UI.say(`Loading the store... ${p}%`);};let t=performance.now();
   const work=async g=>{for(const _ of g){step();if(performance.now()-t>24){await rest();t=performance.now();}}};
   setupGraphics();await work(loadTextures());await loadNight();await work(loadShapes());gunReady();await work(AV.load());makeGuts();await AV.pictures();await work(SOUND.cook());await loadFont();step();takePhotos(GOODS.map(g=>g[0]));step();await rest();findSpots();
   let d=null;const hot=window.claude&&window.claude.hot;try{d=hot&&hot.data&&hot.data.v?hot.data:JSON.parse(localStorage.getItem(SAVEKEY)||'null');}catch(e){}try{if(d)unpackSave(d);}catch(e){}if(hot&&hot.snapshot)hot.snapshot(()=>GAME.playing?packSave():(d||{}));

@@ -1,0 +1,75 @@
+# Packs index.html into an app for the Meta Quest. Runs by itself when index.html changes.
+# The finished VILSE-VR.apk is under Releases.
+#
+# An app must always be signed with the same key, or the headset refuses the update. The key is quest-app/key.p12.
+# Its password is not in here. With the secret VILSE_KEY (Settings, Secrets and variables, Actions) this signs by
+# itself. Without it, the unsigned app waits in a draft release until somebody who has the password signs it.
+name: Quest app
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'quest-app/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: write
+env:
+  # who signed it: the fingerprint of quest-app/key.p12
+  SIGNER: d761bf8d3f446e419886f51775cb7ee89d59c879126c0c3ee0d405267b4589ef
+jobs:
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Put the game into the app
+        run: |
+          grep -q 'window.APP=' index.html || { echo "::error::This index.html is too old: it does not start in VR by itself."; exit 1; }
+          mkdir -p quest-app/app/src/main/assets && cp index.html quest-app/app/src/main/assets/index.html
+      - name: Build
+        working-directory: quest-app
+        env: { VILSE_KEY: '${{ secrets.VILSE_KEY }}' }
+        run: gradle --no-daemon :app:assembleRelease -Pnumber=${{ github.run_number }}
+      - name: Look inside
+        run: |
+          A=$(ls quest-app/app/build/outputs/apk/release/*.apk); echo "$A"
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/zipalign" -c -v 4 "$A" > /dev/null && echo aligned
+          "$T/aapt2" dump badging "$A" | head -20
+          "$T/aapt2" dump xmltree --file AndroidManifest.xml "$A" | grep -A2 -E 'APP_MODE|category.VR|DEFAULT_URL'
+          unzip -p "$A" assets/index.html | cmp - index.html && echo "the game is in there, unchanged"
+          case "$A" in *unsigned*) N=VILSE-VR-unsigned.apk;; *) N=VILSE-VR.apk; "$T/apksigner" verify --min-sdk-version 29 --verbose --print-certs "$A";; esac
+          cp "$A" "$N"; ls -l "$N"; sha256sum "$N"; echo "N=$N" >> "$GITHUB_ENV"
+      - name: Put it under Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          NOTES="The app for the Meta Quest. Download VILSE-VR.apk. Player model: Gtag Fan Player model by FRIKKDN (Sketchfab), CC BY 4.0, changed: no tail, and a polo shirt added."
+          if [ "$N" = VILSE-VR.apk ]; then
+            gh release view quest-app > /dev/null 2>&1 || gh release create quest-app --title "VILSE VR for Meta Quest" --notes "$NOTES"
+            gh release upload quest-app VILSE-VR.apk --clobber
+          else
+            gh release create "quest-app-${{ github.run_number }}" --draft --title "VILSE VR for Meta Quest" --notes "$NOTES" --target "$GITHUB_SHA" "$N"
+          fi
+  # signed somewhere else and put under Releases: check it with the real Android tools
+  check:
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'quest-app')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the signature
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.event.release.tag_name }}' }
+        run: |
+          gh release download "$TAG" -p VILSE-VR.apk
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --min-sdk-version 29 --verbose --print-certs VILSE-VR.apk | tee out.txt
+          grep -qi "certificate SHA-256 digest: $SIGNER" out.txt || { echo "::error::signed with another key"; exit 1; }
+          "$T/zipalign" -c -v 4 VILSE-VR.apk > /dev/null && echo aligned
+          unzip -p VILSE-VR.apk assets/index.html | cmp - index.html && echo "the game is in there, unchanged"
+          ls -l VILSE-VR.apk; sha256sum VILSE-VR.apk
