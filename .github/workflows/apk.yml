@@ -3,23 +3,18 @@
 #
 # An app must always be signed with the same key, or the headset refuses the update. The key is quest-app/key.p12.
 # Its password is not in here. With the secret VILSE_KEY (Settings, Secrets and variables, Actions) this signs by
-# itself. Without it, the unsigned app waits in a draft release until somebody who has the password signs it.
+# itself. Without it, the unsigned app waits in a draft release until somebody who has the password signs it and
+# pushes it to the branch signed-app (apk-signed.yml).
 name: Quest app
 on:
   push:
     branches: [main]
     paths: ['index.html', 'quest-app/**', '.github/workflows/apk.yml']
   workflow_dispatch:
-  release:
-    types: [published]
 permissions:
   contents: write
-env:
-  # who signed it: the fingerprint of quest-app/key.p12
-  SIGNER: d761bf8d3f446e419886f51775cb7ee89d59c879126c0c3ee0d405267b4589ef
 jobs:
   build:
-    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -56,20 +51,3 @@ jobs:
           else
             gh release create "quest-app-${{ github.run_number }}" --draft --title "VILSE VR for Meta Quest" --notes "$NOTES" --target "$GITHUB_SHA" "$N"
           fi
-  # signed somewhere else and put under Releases: check it with the real Android tools
-  check:
-    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'quest-app')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check the signature
-        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.event.release.tag_name }}' }
-        run: |
-          gh release download "$TAG" -p VILSE-VR.apk
-          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$T/apksigner" verify --min-sdk-version 29 --verbose --print-certs VILSE-VR.apk | tee out.txt
-          grep -qi "certificate SHA-256 digest: $SIGNER" out.txt || { echo "::error::signed with another key"; exit 1; }
-          "$T/zipalign" -c -v 4 VILSE-VR.apk > /dev/null && echo aligned
-          unzip -p VILSE-VR.apk assets/index.html | cmp - index.html && echo "the game is in there, unchanged"
-          ls -l VILSE-VR.apk; sha256sum VILSE-VR.apk

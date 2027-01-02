@@ -1,0 +1,30 @@
+# An app that was signed somewhere else: pushed to the branch signed-app as VILSE-VR.apk.
+# Checks it with the real Android tools, then puts it under Releases.
+name: Quest app, signed
+on:
+  push:
+    branches: [signed-app]
+permissions:
+  contents: write
+env:
+  # the fingerprint of quest-app/key.p12
+  SIGNER: d761bf8d3f446e419886f51775cb7ee89d59c879126c0c3ee0d405267b4589ef
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check
+        run: |
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --min-sdk-version 29 --verbose --print-certs VILSE-VR.apk | tee out.txt
+          grep -qi "certificate SHA-256 digest: $SIGNER" out.txt || { echo "::error::signed with another key"; exit 1; }
+          "$T/zipalign" -c -v 4 VILSE-VR.apk > /dev/null && echo aligned
+          unzip -p VILSE-VR.apk assets/index.html | cmp - index.html && echo "the game is in there, unchanged"
+          ls -l VILSE-VR.apk; sha256sum VILSE-VR.apk
+      - name: Put it under Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view quest-app > /dev/null 2>&1 || gh release create quest-app --target main --title "VILSE VR for Meta Quest" --notes "The app for the Meta Quest. Download VILSE-VR.apk. Player model: Gtag Fan Player model by FRIKKDN (Sketchfab), CC BY 4.0, changed: no tail, and a polo shirt added."
+          gh release upload quest-app VILSE-VR.apk --clobber
