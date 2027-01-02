@@ -2359,12 +2359,12 @@ const AV={ok:false,on:false,head:false,yaw:0,set:false,m:new Float32Array(26*12)
     });
   },
   draw(vp,eye){
-    if(!AV.ok||!AV.on)return;const mon=MON.on&&MON.W&&MON.W.draw.length,go=(G,parts,mir,mat=AV.own,dark=POWER.void,g=CLEAN,vao=AV.vao)=>{const {p,u}=G;gl.useProgram(p);gl.uniform1f(u.uV,+dark);gl.uniform4fv(u.uG,g);gl.uniformMatrix4fv(u.uVP,false,vp);fogUniforms(u,eye);gl.uniform3fv(u.uSkyD,SKY.skyD);gl.uniform3fv(u.uGndD,SKY.gndD);gl.uniform3fv(u.uSkyN,SKY.skyN);gl.uniform3fv(u.uGndN,SKY.gndN);gl.uniform4f(u.uGrid,LG.x,LG.z,1/(LG.n*LG.cell),LG.power);
+    if(!AV.ok||!AV.on)return;const mon=MON.on&&MON.W&&MON.W.draw.length,go=(G,parts,mir,mat=AV.own,dark=MIND.npc?4:POWER.void,g=mat===AV.own&&MIND.npc?MIND.npc.g:CLEAN,vao=AV.vao)=>{const {p,u}=G;gl.useProgram(p);gl.uniform1f(u.uV,+dark);gl.uniform4fv(u.uG,g);gl.uniformMatrix4fv(u.uVP,false,vp);fogUniforms(u,eye);gl.uniform3fv(u.uSkyD,SKY.skyD);gl.uniform3fv(u.uGndD,SKY.gndD);gl.uniform3fv(u.uSkyN,SKY.skyN);gl.uniform3fv(u.uGndN,SKY.gndN);gl.uniform4f(u.uGrid,LG.x,LG.z,1/(LG.n*LG.cell),LG.power);
       gl.uniform4fv(u['uB[0]'],mat);gl.uniform1f(u.uS,BODY.r);if(mir){gl.uniform4f(u.uM,mir.x,mir.y,mir.z,1);gl.uniform2f(u.uHalf,mir.w,mir.h);}else gl.uniform4f(u.uM,0,0,0,0);gl.uniform1i(u.uTex,0);gl.uniform1i(u.uLA,1);gl.uniform1i(u.uLB,2);gl.uniform1i(u.uFur,3);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,AV.tex[0]);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,LG.ta);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,LG.tb);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(vao);
       for(const q of parts){gl.bindTexture(gl.TEXTURE_2D,AV.tex[q[0]]);gl.drawElements(gl.TRIANGLES,q[3],gl.UNSIGNED_SHORT,q[2]*2);GFX.draws++;GFX.tris+=q[3]/3;}};
     gl.disable(gl.CULL_FACE);if(!ME.eaten&&!ME.scoped&&!SCOPE.pass&&(!ME.shade||inDark())){if(mon)for(const d of ownPieces(AV.head))go(AV.p,d.parts,null,d.m,2,d.g,d.vao);else go(AV.p,AV.head?BODY.parts:BODY.parts.filter(q=>!q[1]),null);}
-    if(NET.on)for(const q of NET.ppl.values())if(q.show)go(AV.p,q.d<1.6?BODY.parts:AV.lite,null,q.m,!!q.void);
+    if(NET.on)for(const q of NET.ppl.values())if(q.show)go(AV.p,q.d<1.6?BODY.parts:AV.lite,null,q.m,q.npc?4:!!q.void,q.npc||CLEAN);
     for(const k of AV.more)go(AV.p,k.parts,null,k.m,k.v,k.g,k.vao);      // the entity, and whoever it caught
     const m=AV.mirror;if(m&&!ME.shade&&!ME.eaten&&!SCOPE.pass&&!ME.scoped&&eye[2]<m.z-.05&&Math.hypot(eye[0]-m.x,eye[2]-m.z)<4.5){if(mon)for(const d of ownPieces(true))go(AV.pm,d.parts,m,d.m,2,d.g,d.vao);else go(AV.pm,BODY.parts,m);}gl.enable(gl.CULL_FACE);
   },
@@ -2873,7 +2873,7 @@ function stepPerson(q,dt){
 // ----- drawing the others -----
 function drawPeople(dt){
   if(!NET.on)return;for(const q of NET.ppl.values()){q.show=false;if(!q.eye||q.out||q.ghost||isShade(q.slot)||sceneOf(q.slot)||taken(q)||ME.mind&&ME.mind.live&&ME.mind.by===q.slot)continue;const d=dist(q.eye,ME.head);if(d>82||!inView(q.eye[0],q.eye[2],1,q.eye[1]+.5))continue;q.d=d;if(q.mon){drawMonster(q,dt);q.neck=q.W.neck;continue;}q.show=true;const m=AV.m;AV.m=q.m;AV.pose(q.eye,q.hq,q.yaw,q.hands);q.neck=AV.neck;AV.shade(q.hands);AV.m=m;
-    const hit=VOID.mark===q.slot;if(d<45&&(!q.void||hit)){const c=add(q.eye,[0,.29,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),s=.058*clamp(d/2.6,.75,5),nm=nameOf(q),w=pg.width(nm,s);pg.rect(-w/2-s*.5,-s*.45,w+s,s*1.5,hit?(POWER.mind?[.74,.52,1,.95]:[1,1,1,.95]):[...PANEL,.72],1);pg.text(nm,0,0,s,hit?[.02,.02,.03]:INK,{align:.5,glow:1});if(talking(q))for(let k=0;k<3;k++){const t=performance.now()/1000,a=s*(.25+.75*Math.abs(Math.sin(t*(7+k*2.3)+k)));pg.rect(w/2+s*(.75+k*.34),s*.25-a/2,s*.20,a,COL.health,1);}}}
+    const hit=VOID.mark===q.slot;if(d<45&&(!q.void&&!q.npc||hit)){const c=add(q.eye,[0,.29,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),s=.058*clamp(d/2.6,.75,5),nm=nameOf(q),w=pg.width(nm,s);pg.rect(-w/2-s*.5,-s*.45,w+s,s*1.5,hit?(POWER.mind?[.74,.52,1,.95]:[1,1,1,.95]):[...PANEL,.72],1);pg.text(nm,0,0,s,hit?[.02,.02,.03]:INK,{align:.5,glow:1});if(talking(q))for(let k=0;k<3;k++){const t=performance.now()/1000,a=s*(.25+.75*Math.abs(Math.sin(t*(7+k*2.3)+k)));pg.rect(w/2+s*(.75+k*.34),s*.25-a/2,s*.20,a,COL.health,1);}}}
 }
 // ----- the owner's key: the page holds only a locked copy, your admin code opens it -----
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -2915,6 +2915,7 @@ function obey(a,by){
     case'bring':if(mine&&ME.mind)break;if(mine&&!boss&&ME.shade)leaveShade();if(mine&&!boss&&Array.isArray(a.p)&&a.p.every(isFinite)){const t=(NET.slot%8)/8*TAU,x=a.p[0]+Math.sin(t)*1.1,z=a.p[2]+Math.cos(t)*1.1;travel({p:[x,Math.max(.75,a.p[1]),z],look:Math.atan2(a.p[0]-x,a.p[2]-z)});note('The admin brought you here','person',COL.info,3);}break;
     case'void':case'back':voidOrder(a,by);break;
     case'mind':mindOrder(a,by);break;
+    case'mindf':if(NET.on&&a.o===NET.slot&&!boss)giveFolk(a,by);break;
     case'hold':case'drop':case'punch':monsterOrder(a,by);break;
     case'heal':if(mine&&!ME.mind){ME.health=ME.hunger=ME.energy=100;if(!ME.killed)ME.out=ME.out&&ME.out<1.6?0:ME.out;note('You feel great','heart',COL.health,2.5);}break;
     case'ice':if(q)q.ice=!!a.v;if(mine&&!boss&&!ME.ice!==!a.v){ME.ice=!!a.v;if(a.v)for(const h of HANDS)if(h.held)letGo(h);note(a.v?'The admin froze you':'You can move again','person',COL.info,4);}break;
@@ -3028,12 +3029,12 @@ function drawShades(vp,eye){
 // ----- who is the hand held out to? -----
 // the stretched arm counts, and so do the fingers, the palm and the controller: whichever comes closest
 function voidAt(h,flat){
-  if(!NET.on||!h.p)return null;let rays;
+  if(!h.p||!NET.on&&!POWER.mind)return null;let rays;
   if(flat)rays=[[ME.head,norm(ME.F),VOID.cone*.6,1]];
   else{const sh=add(ME.head,add([0,-.20,0],mul(norm([ME.R[0],0,ME.R[2]]),h.side?.13:-.13))),arm=sub(h.p,sh);if(len(arm)<.26)return null;
     rays=[[sh,norm(arm),.34,1],[ME.head,norm(sub(h.p,ME.head)),.30,1],[h.p,norm(h.aim),.26,1.1],[h.p,qrot(h.q,[0,-1,0]),.30,1.15],[h.p,qrot(h.q,[h.side?-1:1,0,0]),.34,1.25]];}
   let best=null,low=1;
-  for(const q of NET.ppl.values()){if(!q.eye||q.out||q.ghost||isShade(q.slot)||POWER.mind&&!canRule(q))continue;const mid=add(q.eye,[0,-.25,0]),far=dist(mid,ME.head);if(far>VOID.reach)continue;
+  for(const q of[...NET.ppl.values(),...folkMarks()]){if(!q.folk&&(!q.eye||q.out||q.ghost||isShade(q.slot)||POWER.mind&&!canRule(q)))continue;const mid=add(q.eye,[0,-.25,0]),far=dist(mid,ME.head);if(far>VOID.reach)continue;
     // the hand has to be held out toward them, not hanging at your side
     const to=norm(sub(mid,rays[0][0]));if(!flat&&dot(rays[0][1],to)<.5)continue;
     for(const [o,d,cone,k] of rays){const v=sub(mid,o),l=len(v)||.01,a=Math.max(0,Math.acos(clamp(dot(v,d)/l,-1,1))-Math.atan(.28/l)),s=a/cone*k+far*.0005;if(a>cone||s>=low||!voidSees(q,h,flat))continue;low=s;best=q;}}
@@ -3052,9 +3053,9 @@ function voidHand(h,flat,press){
   if(h.due){if(!POWER.void||o.trig>.5)h.due=0;else if(TIDE.t>=h.due){h.due=0;if(NET.ppl.get(h.aimed.slot)===h.aimed&&!isShade(h.aimed.slot))grabOne(h,h.aimed);}}
   if(!casting()||h.held||ME.out||ME.shade)return false;
   if(!flat){if(h.side&&MENU.over)return false;if(!h.low)return !!(o.low&&!o.held&&h.trig>.3);}      // the other hand is busy with the void: this trigger belongs to it
-  const q=voidAt(h,flat),s=q?q.slot:-1;if(s!==h.markWas){h.markWas=s;if(q)h.pulse(.35,35);}if(q)VOID.mark=s;
+  const q=voidAt(h,flat),s=q?q.slot:-1;if(s!==h.markWas){h.markWas=s;if(q)h.pulse(.35,35);}if(q){if(q.folk)MIND.mark=q.folk;else VOID.mark=s;}
   if(!q&&flat)return false;h.near=null;h.far=false;
-  if(press&&POWER.mind){h.cast=true;if(q)reachMind(h,q);else{h.pulse(.2,30);if(!NET.on&&(VOID.told=(VOID.told||0)+1)<4)note('Nobody else is here. Join a room first','person',COL.info,3);}return true;}
+  if(press&&POWER.mind){h.cast=true;if(q)q.folk?reachFolk(h,q.folk):reachMind(h,q);else h.pulse(.2,30);return true;}
   if(press){h.cast=true;if(!flat&&o.trig>.5);else if(q){if(flat)grabOne(h,q);else{h.aimed=q;h.due=TIDE.t+.1;}}else{h.pulse(.2,30);if(!NET.on&&(VOID.told=(VOID.told||0)+1)<4)note('Nobody else is here. Join a room first','person',COL.info,3);}}
   return true;
 }
@@ -4132,8 +4133,8 @@ function spawnFolk(F){
 function stepFolk(dt){
   if(!GAME.playing||inDark()){if(FOLK.some(F=>F.s))clearFolk();return;}FOLKS.way=true;const mine=folkShare(),day=GAME.open&&SKY.R>30;
   if(FOLK.some(F=>F.s)&&((FOLKS.nav++)&1)===0){const L=FOLK.filter(F=>F.s);navFresh(L[(FOLKS.nav>>1)%L.length].p,16);}
-  let n=FOLK.filter(F=>F.s).length;for(const F of FOLK){
-    if(!F.s){if(day&&F.wait>1e8)F.wait=F.id*2+Math.random()*4;if(day&&n<mine&&(F.wait-=dt)<0){F.wait=.4;if(spawnFolk(F))n++;}continue;}
+  let n=FOLK.filter(F=>F.s||F.kept).length;for(const F of FOLK){
+    if(!F.s){if(F.kept)continue;if(day&&F.wait>1e8)F.wait=F.id*2+Math.random()*4;if(day&&n<mine&&(F.wait-=dt)<0){F.wait=.4;if(spawnFolk(F))n++;}continue;}
     const a=F.p.slice();thinkFolk(F,dt);F.sp=mix(F.sp,Math.hypot(F.p[0]-a[0],F.p[2]-a[2],(F.p[1]-a[1])*.8)/Math.max(dt,.001),1-Math.exp(-dt*10));}
   if(day&&FOLKS.fresh&&n>=mine)FOLKS.fresh=false;if(!day)FOLKS.fresh=false;
   if(NET.on)for(const q of NET.ppl.values())if(q.Fs)for(const F of q.Fs.values()){if(!F.s||!F.want)continue;F.t+=dt;const a=F.p.slice();F.p=mix3(F.old,F.want,q.go);F.yaw=F.yaw0+angDiff(F.yaw1,F.yaw0)*q.go;F.sp=mix(F.sp,Math.hypot(F.p[0]-a[0],F.p[2]-a[2])/Math.max(dt,.001),1-Math.exp(-dt*7));if(F.s===F_ASH||F.s===F_DOWN&&F.t>6)F.gone=Math.min(1,F.gone+dt/FO.ash);else if(F.s!==F_DOWN)F.gone=Math.max(0,F.gone-dt/1.1);}
@@ -4150,10 +4151,10 @@ function drawFolk(){
 }
 // ----- telling the others: behind everything else in the position message -----
 const folkBytes=()=>1+FOLK.filter(F=>F.s).length*18;
-function folkWrite(d,o){const L=FOLK.filter(F=>F.s);d.setUint8(o,L.length);L.forEach((F,i)=>{const a=o+1+i*18;d.setUint8(a,F.id|(F.still?64:0));d.setUint8(a+1,F.s|F.k<<4);d.setFloat32(a+2,F.p[0],true);d.setFloat32(a+6,F.p[2],true);d.setInt16(a+10,Math.round(F.p[1]*1000),true);d.setInt16(a+12,Math.round(angDiff(F.yaw,0)*10000),true);d.setUint8(a+14,Math.round(F.z*100));d.setUint8(a+15,Math.round(F.sd*100));d.setUint8(a+16,Math.round((F.zb||1)*100));d.setUint8(a+17,F.into||0);});}
+function folkWrite(d,o){const L=FOLK.filter(F=>F.s);d.setUint8(o,L.length);L.forEach((F,i)=>{const a=o+1+i*18;d.setUint8(a,F.id|(F.still?64:0)|(F.set?128:0));d.setUint8(a+1,F.s|F.k<<4);d.setFloat32(a+2,F.p[0],true);d.setFloat32(a+6,F.p[2],true);d.setInt16(a+10,Math.round(F.p[1]*1000),true);d.setInt16(a+12,Math.round(angDiff(F.yaw,0)*10000),true);d.setUint8(a+14,Math.round(F.z*100));d.setUint8(a+15,Math.round(F.sd*100));d.setUint8(a+16,Math.round((F.zb||1)*100));d.setUint8(a+17,F.into||0);});}
 function folkRead(q,d,o){
   const M=q.Fs||(q.Fs=new Map()),seen=new Set();if(d.byteLength>o)for(let i=0,n=Math.min(FO.max,d.getUint8(o));i<n&&d.byteLength>=o+1+(i+1)*18;i++){const a=o+1+i*18,b=d.getUint8(a),id=b&63,c=d.getUint8(a+1),s=c&15,p=[d.getFloat32(a+2,true),d.getInt16(a+10,true)/1000,d.getFloat32(a+6,true)];if(!p.every(isFinite)||s<1||s>F_DOWN||id>=FO.max)continue;seen.add(id);let F=M.get(id);if(!F)M.set(id,F=newFolk(q.slot,id));
-      const fresh=!F.s||dist(F.p,p)>6;if(fresh){F.p=p.slice();F.yaw=d.getInt16(a+12,true)/10000;F.hq=null;F.gone=F.s?0:flat2(p,ME.head)<30&&GAME.open?1:0;F.B=null;F.fall=0;}if(F.s!==s){F.s=s;F.t=0;F.mt=undefined;if(s===F_STAND)F.see=null;}F.still=!!(b&64);F.k=BREED[c>>4]?c>>4:0;F.z=clamp(d.getUint8(a+14)/100,.5,1.5);F.sd=d.getUint8(a+15)/100;F.zb=clamp(d.getUint8(a+16)/100,.5,1.5);F.into=d.getUint8(a+17);F.old=F.p.slice();F.want=p;F.yaw0=F.yaw;F.yaw1=d.getInt16(a+12,true)/10000;}
+      const fresh=!F.s||dist(F.p,p)>6;if(fresh){F.p=p.slice();F.yaw=d.getInt16(a+12,true)/10000;F.hq=null;F.gone=F.s||b&128?0:flat2(p,ME.head)<30&&GAME.open?1:0;F.B=null;F.fall=0;}if(F.s!==s){F.s=s;F.t=0;F.mt=undefined;if(s===F_STAND)F.see=null;}F.still=!!(b&64);F.k=BREED[c>>4]?c>>4:0;F.z=clamp(d.getUint8(a+14)/100,.5,1.5);F.sd=d.getUint8(a+15)/100;F.zb=clamp(d.getUint8(a+16)/100,.5,1.5);F.into=d.getUint8(a+17);F.old=F.p.slice();F.want=p;F.yaw0=F.yaw;F.yaw1=d.getInt16(a+12,true)/10000;}
   for(const [id,F] of M)if(!seen.has(id)){if(F.s===F_MUT&&F.B&&q.Bs){const B=q.Bs.get(F.into);if(B&&B.s&&dist(B.p,F.p)<2.5)for(const k of['ph','go','hq0','hq1','guts','mx','draw','lean','tilt'])if(F.B[k]!==undefined)B[k]=F.B[k];}F.s=0;F.B=null;}
 }
 
@@ -4168,31 +4169,58 @@ function folkRead(q,d,o){
 //  grabbing feel the same as always. Your messages say "I am in Anna", hers say
 //  "Ben has me". When both say so, everybody draws you with her name, and
 //  your own body on the floor where you left it
-const MIND={to:0,name:'',t:0,ok:false,home:null,mine:null,want:null,wantT:0,downs:new Map(),col:[.16,.03,.28]};
-const inBody=()=>MIND.to>0,casting=()=>POWER.void||POWER.mind&&!MIND.to&&!MIND.want;
-const mindHow=()=>RUN.xr?'Hold A or X, hand out to somebody, trigger: you are in their body':MOUSE?'Look at somebody and press F or click: you are in their body':'Look at somebody and tap Control: you are in their body';
+//  The people of the store work the same way, only that nobody is in there who
+//  could watch. Whoever looks after that one hands it over and it is gone from
+//  his list; when you leave, it stands where you left it and goes on with its day
+const NPC=65535;                               // what "I am in ..." says when it is not a player
+const MIND={to:0,name:'',t:0,ok:false,home:null,mine:null,want:null,wantT:0,wantF:null,npc:null,mark:null,last:null,where:'',downs:new Map(),col:[.16,.03,.28]};
+const inBody=()=>MIND.to>0,casting=()=>POWER.void||POWER.mind&&!MIND.to&&!MIND.want&&!MIND.wantF;
+const mindHow=()=>RUN.xr?'Hold A or X, hand out to a player or an NPC, trigger: you are in their body':MOUSE?'Look at somebody and press F or click: you are in their body':'Look at somebody and tap Control: you are in their body';
 const bars=()=>[ME.health,ME.hunger,ME.energy].map(v=>Math.round(clamp(v,0,100))),setBars=b=>{if(Array.isArray(b)&&b.length===3&&b.every(Number.isFinite)){ME.health=clamp(b[0],0,100);ME.hunger=clamp(b[1],0,100);ME.energy=clamp(b[2],0,100);}};
 // who is this body really? q is the player who moves it
 function bodyIs(q){if(!q||!q.mto)return null;if(q.mto===NET.slot)return ME.mind&&ME.mind.by===q.slot?{slot:NET.slot,name:NET.shown,me:true}:null;const v=NET.ppl.get(q.mto);return v&&v.mby===q.slot?v:null;}
-const nameOf=q=>{const v=bodyIs(q);return v?v.name:q.name;},spotOf=q=>q.mto&&q.lie?q.lie.p:q.eye;
+const nameOf=q=>{const v=bodyIs(q);return v?v.name:q.mto===NPC?'an NPC':q.name;},spotOf=q=>q.mto&&q.lie?q.lie.p:q.eye;
 // somebody else is in there now: the one who moves it is drawn instead
 const taken=q=>!!q.mby&&(q.mby===NET.slot?MIND.to===q.slot:bodyIs(NET.ppl.get(q.mby))===q);
 const canRule=q=>q.eye&&!q.out&&!q.ghost&&!q.mon&&!q.mto&&!q.mby&&!q.carried&&!isShade(q.slot)&&!sceneOf(q.slot);
 const tint=(k=1)=>{COVER.col=MIND.col;COVER.tint=true;COVER.a=k;COVER.fade=k;};
 // ----- the one who reaches out -----
 function reachMind(h,q){MIND.want=q.slot;MIND.wantT=0;h.pulse(1,200);SOUND.play('whoosh',{vol:.7,rate:.42,echo:.6});order({do:'mind',to:q.slot});}
-function enterMind(q){
+const enterMind=q=>slipIn(q.slot,q.name,q.vit,q.eye,q.yaw);
+// your own body falls over here, and you stand there
+function slipIn(to,name,life,eye,yaw){
   for(const h of HANDS){if(h.held)letGo(h);h.near=null;h.far=false;h.pulse(1,260);}const p=ME.head.slice(),f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[Math.sin(AV.yaw),0,Math.cos(AV.yaw)],look=Math.atan2(f[0],f[2]),d=castRay(p,[0,-1,0],30,1);
-  Object.assign(MIND,{to:q.slot,name:q.name,t:0,lost:0,ok:true,want:null,home:{p,look,lie:{p:[p[0],d?Math.max(0,p[1]-d.t):0,p[2]],yaw:AV.yaw}},mine:bars()});setBars(q.vit);ME.health=Math.max(1,ME.health);ME.killed=0;ME.thrown=null;ME.stun=0;ME.vel=[0,0,0];ME.safe=1;AV.set=false;
-  MENU.open=false;FLAT.out=false;ME.goto={p:q.eye.slice(),look:q.yaw};tint();SOUND.play('thump',{vol:.7,rate:.6,echo:.6});NOTES.length=0;note(`You are in ${q.name}'s body`,'person',COL.info,4);note(RUN.xr?'Open the menu and tap Exit to go back':'Tap Exit to go back','pin',COL.info,6);
+  Object.assign(MIND,{to,name,t:0,lost:0,ok:true,want:null,wantF:null,last:eye.slice(),where:mindWhere(),home:{p,look,lie:{p:[p[0],d?Math.max(0,p[1]-d.t):0,p[2]],yaw:AV.yaw}},mine:bars()});setBars(life);ME.health=Math.max(1,ME.health);ME.killed=0;ME.thrown=null;ME.stun=0;ME.vel=[0,0,0];ME.safe=1;AV.set=false;
+  MENU.open=false;FLAT.out=false;ME.goto={p:eye.slice(),look:yaw};tint();SOUND.play('thump',{vol:.7,rate:.6,echo:.6});NOTES.length=0;note(`You are in ${name}'s body`,'person',COL.info,4);note(RUN.xr?'Open the menu and tap Exit to go back':'Tap Exit to go back','pin',COL.info,6);
 }
+const mindWhere=()=>NET.on?NET.kind+NET.code:'';
 // back into your own body. how: 'exit', 'dead' (theirs had nothing left), 'eaten' (an entity has it), 'void'
 function leaveMind(how='exit',by=0){
-  if(!MIND.to)return;const s=MIND.to,H=MIND.home,n=MIND.name;for(const h of HANDS){if(h.held)letGo(h);h.near=null;}NET.flush();
-  const f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[0,0,1];NET.tell({e:'free',to:s,how,by:by||0,b:how==='dead'?[0,...bars().slice(1)]:bars(),y:+Math.atan2(f[0],f[2]).toFixed(3)});
-  Object.assign(MIND,{to:0,home:null,ok:false,want:null});setBars(MIND.mine);ME.health=Math.max(1,ME.health);ME.out=0;ME.killed=0;ME.woke=false;ME.carried=null;CARRY.delete(NET.slot);ME.thrown=null;ME.stun=0;ME.ice=false;AV.set=false;MENU.open=false;if(ME.scoped)flatScope();
-  ME.safe=3;if(NET.on){ME.goto={p:H.p,look:H.look};tint();SOUND.play('whoosh',{vol:.6,rate:.6,echo:.5});note({dead:`${n}'s body gave up. You are back in your own`,eaten:`Something got ${n}. You are back in your own body`,void:'The void threw you out. You are back in your own body',gone:`${n} is gone. You are back in your own body`}[how]||'You are back in your own body','person',COL.health,3.5);}
+  if(!MIND.to)return;const s=MIND.to,H=MIND.home,n=MIND.name,N=n[0].toUpperCase()+n.slice(1),npc=MIND.npc;for(const h of HANDS){if(h.held)letGo(h);h.near=null;}NET.flush();
+  // whoever it was stays where you left them
+  const f=Math.hypot(ME.F[0],ME.F[2])>.2?ME.F:[0,0,1],yaw=Math.atan2(f[0],f[2]),at=MIND.last;
+  if(npc)putFolk(npc,at,yaw,how);else NET.tell({e:'free',to:s,how,by:by||0,b:how==='dead'?[0,...bars().slice(1)]:bars(),p:at.map(v=>+v.toFixed(3)),y:+yaw.toFixed(3)});
+  Object.assign(MIND,{to:0,home:null,ok:false,want:null,npc:null});setBars(MIND.mine);ME.health=Math.max(1,ME.health);ME.out=0;ME.killed=0;ME.woke=false;ME.carried=null;CARRY.delete(NET.slot);ME.thrown=null;ME.stun=0;ME.ice=false;AV.set=false;MENU.open=false;if(ME.scoped)flatScope();
+  ME.safe=3;if(NET.on||npc){ME.goto={p:H.p,look:H.look};tint();SOUND.play('whoosh',{vol:.6,rate:.6,echo:.5});note({dead:`${N}'s body gave up. You are back in your own`,eaten:`Something got ${n}. You are back in your own body`,void:'The void threw you out. You are back in your own body',gone:`${N} is gone. You are back in your own body`}[how]||'You are back in your own body','person',COL.health,3.5);}
 }
+// ----- the people of the store -----
+const folkFree=F=>(F.s===F_WALK||F.s===F_STAND)&&!F.still&&!F.over&&!!F.man;
+// for aiming: they look like players to the hand that reaches out
+function folkMarks(){const L=[];if(POWER.mind&&casting())eachFolk(F=>{if(folkFree(F)&&dist(F.head,ME.head)<VOID.reach)L.push({folk:F,slot:'f'+F.slot+'/'+F.id,name:'NPC',eye:F.head});});return L;}
+function reachFolk(h,F){
+  h.pulse(1,200);SOUND.play('whoosh',{vol:.7,rate:.42,echo:.6});if(!NET.on||F.slot===NET.slot||FOLK.includes(F)){F.s=0;F.B=null;F.over=F.side=F.way=null;F.kept=true;enterFolk(F);return;}
+  MIND.wantF={F,t:0};order({do:'mindf',o:F.slot,b:F.id});      // somebody else looks after this one: ask for it
+}
+function enterFolk(F){
+  MIND.npc={z:F.z,sd:F.sd,k:F.k,id:FOLK.includes(F)?F.id:-1,g:new Float32Array([0,F.sd,1,0])};slipIn(NPC,'the NPC',[F.hp>0?F.hp:100,100,100],[F.p[0],F.p[1]+.80*F.z,F.p[2]],F.yaw);
+}
+// it goes on from here. dead or eaten: it stays down
+function putFolk(N,p,yaw,how){
+  for(const F of FOLK)F.kept=false;const F=FOLK[N.id]&&!FOLK[N.id].s?FOLK[N.id]:FOLK.find(F=>!F.s);if(!F)return;const d=castRay(p,[0,-1,0],30,1),y=d?Math.max(0,p[1]-d.t):0,down=how==='dead'||how==='eaten',life=ME.health;
+  Object.assign(F,newFolk(NET.slot,F.id),{slot:NET.slot,mx:F.mx,g:F.g,p:[p[0],y,p[2]],yaw,z:N.z,sd:N.sd,k:N.k,hp:down?0:Math.max(1,life),gone:0,stay:2.5,s:down?F_DOWN:F_STAND,set:true});if(down)puddle(F.p.slice(),.7,2.5);const pl=plotAt(p[0],p[2]);if(pl)navPlot(pl);
+}
+// the one who looks after it lets go of it
+function giveFolk(a,by){const F=FOLK[a.b];if(F&&folkFree(F)){F.s=0;F.B=null;F.over=F.side=F.way=null;F.wait=20+Math.random()*20;}else NET.tell({e:'nomind',to:by});}
 // ----- the one who has to watch -----
 function losePower(by){
   const q=NET.ppl.get(by);if(ME.mind||!q)return;if(ME.out||ME.shade||ME.eaten||MIND.to||ME.carried||inDark()||!GAME.playing){NET.tell({e:'nomind',to:by});return;}
@@ -4203,13 +4231,15 @@ function losePower(by){
 }
 function getBack(m){
   const S=ME.mind;if(!S)return;ME.mind=null;if(m&&m.b)setBars(m.b);AV.set=false;ME.vel=[0,0,0];ME.hist=[];for(const h of HANDS){if(RUN.xr)h.p=null;h.touch=false;h.near=null;h.shut=h.pull=true;}MENU.open=false;
-  const how=m&&m.how,look=RUN.xr?Math.atan2(ME.F[0],ME.F[2]):FLAT.yaw;ME.goto={p:ME.head.slice(),look};tint(.6);NOTES.length=0;
+  // exactly where the other one left this body, not where he went afterwards
+  const how=m&&m.how,look=RUN.xr?Math.atan2(ME.F[0],ME.F[2]):FLAT.yaw,at=m&&Array.isArray(m.p)&&m.p.length===3&&m.p.every(Number.isFinite)?m.p:S.pose?S.pose.eye:ME.head;ME.goto={p:at.slice(),look};tint(.6);NOTES.length=0;
   if(how==='dead'){const k=m.by&&(m.by===NET.slot?null:NET.ppl.get(m.by));ME.health=0;ME.killed=k?k.slot:0;ME.killer=k?nameOf(k):'Someone';return;}
   ME.health=Math.max(1,ME.health);ME.safe=how==='eaten'?0:3;SOUND.play('done',{vol:.4});note('You have your body back','person',COL.health,3.5);
 }
 // the body you look out of
-const ruler=()=>{const S=ME.mind,q=S&&S.live&&NET.ppl.get(S.by);return q&&q.eye?q:null;};
-function watchPose(){const q=ruler();return q?{eye:q.eye,hq:q.hq,yaw:q.yaw,hands:q.hands}:ME.mind.pose||AV.sent;}
+// only while the other one says he is in here. As soon as he is out he stands somewhere else, and that is none of our business
+const ruler=()=>{const S=ME.mind,q=S&&S.live&&NET.ppl.get(S.by);return q&&q.eye&&q.mto===NET.slot?q:null;};
+function watchPose(){const S=ME.mind,q=ruler();if(q)S.pose={eye:q.eye.slice(),hq:q.hq,yaw:q.yaw,hands:q.hands.map(h=>({...h,p:h.p.slice()}))};return S.pose||AV.sent;}
 function gazeAt(s){const f=qrot(s.hq,[0,0,1]);return{yaw:Math.hypot(f[0],f[2])>.25?Math.atan2(f[0],f[2]):s.yaw,pitch:Math.asin(clamp(f[1],-1,1))};}
 // how fast the view is being moved: the edges go dark, that helps against feeling sick
 function swayed(eye,yaw,dt){const S=ME.mind;if(S.was){const v=dist(eye,S.was[0])/dt+Math.abs(angDiff(yaw,S.was[1]))/dt*1.6;S.go=mix(S.go,v<60?v:0,1-Math.exp(-dt*8));}S.was=[eye.slice(),yaw];}
@@ -4226,9 +4256,15 @@ function watchBody(){const s=watchPose();AV.head=false;if(!s)return;AV.pose(s.ey
 // ----- once a frame -----
 function stepMind(dt){
   if(COVER.tint&&!COVER.fade){COVER.tint=false;if(COVER.col===MIND.col)COVER.col=[0,0,0];}COVER.mind=(COVER.mind||0)+((ME.mind?.26:0)-(COVER.mind||0))*(1-Math.exp(-dt*4));
-  if(!NET.on){if(MIND.to||MIND.want)Object.assign(MIND,{to:0,home:null,want:null});if(ME.mind){ME.mind=null;AV.set=false;}}
+  MIND.mark=null;
+  // another room, or none any more: that place is gone, and so is whoever you were in
+  if(MIND.npc&&MIND.where!==mindWhere()){Object.assign(MIND,{to:0,home:null,npc:null});for(const F of FOLK)F.kept=false;AV.set=false;}
+  if(MIND.to&&!ME.goto&&!inDark()&&!ME.shade&&MIND.t>.05)MIND.last=ME.head.slice();
+  if(!NET.on){if(MIND.to&&!MIND.npc||MIND.want||MIND.wantF)Object.assign(MIND,{to:0,home:null,want:null,wantF:null});if(ME.mind){ME.mind=null;AV.set=false;}}
   // reaching out: wait until their game says it let go
   if(MIND.want){const q=NET.ppl.get(MIND.want);MIND.wantT+=dt;if(!q||ME.out||ME.shade||ME.eaten||ME.mind||inDark())MIND.want=null;else if(q.mby===NET.slot)enterMind(q);else if(MIND.wantT>5){MIND.want=null;note(`${q.name}'s mind did not give in. Does everybody have the same version of the game?`,'person',COL.warn,4.5);}}
+  else if(MIND.wantF){const W=MIND.wantF;W.t+=dt;if(ME.out||ME.shade||ME.eaten||ME.mind||inDark())MIND.wantF=null;else if(!W.F.s)enterFolk(W.F);else if(W.t>5){MIND.wantF=null;note('That did not work. Does everybody have the same version of the game?','person',COL.warn,4);}}
+  else if(MIND.npc){MIND.t+=dt;if(ME.shade||inDark()||ME.eaten)leaveMind('void');}
   else if(MIND.to){const q=NET.ppl.get(MIND.to);MIND.t+=dt;MIND.lost=q&&q.mby===NET.slot?0:MIND.lost+dt;if(!q)leaveMind('gone');else if(MIND.lost>2.5)leaveMind('exit');else if(ME.shade||inDark()||ME.eaten)leaveMind('void');}
   const S=ME.mind;if(S){const q=NET.ppl.get(S.by),now=performance.now();S.t+=dt;if(q&&q.mto===NET.slot){S.live=true;S.lost=0;}else if(S.live)S.lost+=dt;
     if(!q||S.lost>1.5||!S.live&&S.t>7||now-(q.heard||now)>6000)getBack(null);else if(S.live&&q.life)setBars(q.life);}
@@ -4239,20 +4275,22 @@ function drawDowns(dt){
   const one=(slot,name,lie)=>{let F=MIND.downs.get(slot);if(!F||flat2(F.p,lie.p)>.5){F=newFolk(slot,0);F.s=F_DOWN;F.t=0;F.sd=.35;MIND.downs.set(slot,F);SOUND.play('cloth',{p:lie.p,vol:1,rate:.6});SOUND.play('carpet',{p:lie.p,vol:.9,rate:.5});}F.p=lie.p.slice();F.yaw=lie.yaw;F.t+=dt;const d=dist(F.p,ME.head);if(d>72||!inView(F.p[0],F.p[2],1,F.p[1]+1))return;
     poseFolk(F,dt);rig(F.mx,F.man);AV.more.push({m:F.mx,parts:d<1.8?BODY.parts:d<9?AV.lite:BODY.lod,v:0,g:CLEAN});const s=(p,r,a)=>{const k=clamp(1-(p[1]-F.p[1]-.05)/1.1,0,1);sprite(0,[p[0],F.p[1]+.0175,p[2]],[r*(1.5-.5*k),0,0],[0,0,r*(1.5-.5*k)],WHT,a*k,.05);};s(F.neck,.36,.55);for(const h of F.hands)s(h.p,.11,.5);
     if(name&&d<45){const c=add(F.p,[0,.62,0]),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),k=.050*clamp(d/2.6,.75,5),w=pg.width(name,k);pg.rect(-w/2-k*.5,-k*.45,w+k,k*1.5,[...PANEL,.72],1);pg.text(name,0,0,k,[.80,.68,1],{align:.5,glow:1});}};
+  // the one the hand points at
+  if(MIND.mark&&MIND.mark.man){const F=MIND.mark,c=add(F.head,[0,.34,0]),d=dist(c,ME.head),z=norm(sub(ME.head,c)),x=norm(cross([0,1,0],z)),pg=new Paper(WORDS,c,x,[0,1,0]),k=.058*clamp(d/2.6,.75,5),w=pg.width('NPC',k);pg.rect(-w/2-k*.5,-k*.45,w+k,k*1.5,[.74,.52,1,.95],1);pg.text('NPC',0,0,k,[.02,.02,.03],{align:.5,glow:1});}
   if(MIND.home)one(NET.slot,'',MIND.home.lie);if(NET.on)for(const q of NET.ppl.values())if(q.mto&&q.lie&&!q.ghost)one(q.slot,q.name,q.lie);
 }
 // ----- the orders and the news -----
 function mindOrder(a,by){if(a.to===NET.slot&&by!==NET.slot)losePower(by);}
-function mindNews(m){if(m.to!==NET.slot)return;if(m.e==='free'){if(ME.mind&&ME.mind.by===m.s)getBack(m);}else if(m.e==='nomind'&&MIND.want===m.s){MIND.want=null;const q=NET.ppl.get(m.s);note(`${q?q.name:'They'} can't be controlled right now`,'person',COL.warn,3);}}
+function mindNews(m){if(m.to!==NET.slot)return;if(m.e==='free'){if(ME.mind&&ME.mind.by===m.s)getBack(m);}else if(m.e==='nomind'&&MIND.wantF&&MIND.wantF.F.slot===m.s){MIND.wantF=null;note('That one got away','person',COL.warn,2.5);}else if(m.e==='nomind'&&MIND.want===m.s){MIND.want=null;const q=NET.ppl.get(m.s);note(`${q?q.name:'They'} can't be controlled right now`,'person',COL.warn,3);}}
 // behind everything else in the position message. 1: I am in somebody, my own body lies there, this is how theirs feels. 2: somebody is in me
 const mindBytes=()=>MIND.to?20:ME.mind?6:1;
 function mindWrite(d,o){
-  if(MIND.to){const L=MIND.home.lie,b=bars();d.setUint8(o,1);d.setUint16(o+1,MIND.to,true);d.setFloat32(o+3,L.p[0],true);d.setFloat32(o+7,L.p[2],true);d.setInt16(o+11,Math.round(L.p[1]*1000),true);d.setInt16(o+13,Math.round(angDiff(L.yaw,0)*10000),true);for(let k=0;k<3;k++)d.setUint8(o+15+k,b[k]);return;}
+  if(MIND.to){const L=MIND.home.lie,b=bars();d.setUint8(o,1);d.setUint16(o+1,MIND.to,true);d.setFloat32(o+3,L.p[0],true);d.setFloat32(o+7,L.p[2],true);d.setInt16(o+11,Math.round(L.p[1]*1000),true);d.setInt16(o+13,Math.round(angDiff(L.yaw,0)*10000),true);for(let k=0;k<3;k++)d.setUint8(o+15+k,b[k]);if(MIND.npc){d.setUint8(o+18,Math.round(MIND.npc.sd*100));d.setUint8(o+19,Math.round(MIND.npc.z*100));}return;}
   if(ME.mind){const b=bars();d.setUint8(o,2);d.setUint16(o+1,ME.mind.by,true);for(let k=0;k<3;k++)d.setUint8(o+3+k,b[k]);return;}d.setUint8(o,0);
 }
 function mindRead(q,d,o){
-  const k=d.byteLength>o?d.getUint8(o):0,was=q.mto||0;q.mto=0;q.mby=0;
-  if(k===1&&d.byteLength>=o+18){const p=[d.getFloat32(o+3,true),d.getInt16(o+11,true)/1000,d.getFloat32(o+7,true)];if(p.every(isFinite)){q.mto=d.getUint16(o+1,true);q.lie={p,yaw:d.getInt16(o+13,true)/10000};q.life=[0,1,2].map(i=>d.getUint8(o+15+i));}}
+  const k=d.byteLength>o?d.getUint8(o):0,was=q.mto||0;q.mto=0;q.mby=0;q.npc=null;
+  if(k===1&&d.byteLength>=o+18){const p=[d.getFloat32(o+3,true),d.getInt16(o+11,true)/1000,d.getFloat32(o+7,true)];if(p.every(isFinite)){q.mto=d.getUint16(o+1,true);q.lie={p,yaw:d.getInt16(o+13,true)/10000};q.life=[0,1,2].map(i=>d.getUint8(o+15+i));if(q.mto===NPC&&d.byteLength>=o+20){const g=q.npcG||(q.npcG=new Float32Array([0,0,1,0]));g[1]=d.getUint8(o+18)/100;q.npc=g;}}}
   else if(k===2&&d.byteLength>=o+6){q.mby=d.getUint16(o+1,true);q.vit=[0,1,2].map(i=>d.getUint8(o+3+i));}
   // into another body, or back: they are there at once, they do not fly through the store
   if(was!==q.mto){const w=q.want;q.eye=w.eye.slice();q.hq=w.hq;q.yaw=w.yaw;q.hands=w.hands.map(h=>({...h,p:h.p.slice()}));q.from={eye:q.eye,hq:q.hq,yaw:q.yaw,hands:q.hands.map(h=>({...h}))};}
@@ -4260,9 +4298,9 @@ function mindRead(q,d,o){
 // ----- the MIND page on the tablet -----
 function mindPage(pg,wide,ON){
   wide(.0500,`Mind control: ${POWER.mind?'ON':'OFF'}`,()=>flip('mind'),POWER.mind?ON:{});const c=POWER.mind?INK:DIM,T=(t,y)=>pg.text(t,0,y,.0140,c,{glow:1,align:.5,max:.292});
-  T('Hold A or X, hand out to somebody, trigger.',.0160);T('Your body falls over and you are in theirs.',-.0035);T('They can only watch. You talk through them.',-.0230);
+  T('Hold A or X, hand out to a player or an NPC, trigger.',.0160);T('Your body falls over and you are in theirs.',-.0035);T('Players can only watch. You talk through them.',-.0230);
   wide(-.0620,MIND.to?`Exit ${MIND.name}'s body`:'You are in your own body',MIND.to?()=>leaveMind():null,MIND.to?{col:[.36,.14,.52]}:{ink:DIM});
-  pg.text(NET.on?(NET.kind==='private'?'Your voice comes out of their body':'Voices only work in private rooms'):'You need somebody else in your room',0,-.1000,.0140,DIM,{glow:1,align:.5,max:.292});
+  pg.text(NET.on?(NET.kind==='private'?'Your voice comes out of their body':'Voices only work in private rooms'):'NPCs work without a room too',0,-.1000,.0140,DIM,{glow:1,align:.5,max:.292});
 }
 
 // ====================================================================
